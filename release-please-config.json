@@ -3,7 +3,7 @@
     ".": {
       "release-type": "simple",
       "extra-files": [
-        "build.gradle.kts",
+        "gradle.properties",
         "README.md",
         "SKILL.md",
         ".claude/skills/scalar-java-sdk/SKILL.md"

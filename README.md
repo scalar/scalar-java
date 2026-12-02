@@ -175,8 +175,7 @@ The rules keep what Jackson reaches through reflection: the constructors and ann
 annotation the SDK uses to omit unset properties, and the Kotlin metadata that tells it which constructor
 parameters have defaults. Every class with a custom serializer or deserializer — each union type and the core
 `JsonField` and `JsonValue` types — is kept whole and under its own name, which also keeps every model its
-members refer to. The SDK's enums keep the lookups `Enum.valueOf` makes by reflection, and the two client
-implementations keep their names, which each client sends in its `User-Agent` header. Other generated classes
+members refer to. The SDK's enums keep the lookups `Enum.valueOf` makes by reflection. Other generated classes
 can still be shrunk and obfuscated, so a minified build drops the ones it never reaches and renames the rest.
 
 The `scalar-java-proguard-test` module checks those rules hold: `./gradlew testProGuard testR8` shrinks the SDK
@@ -225,17 +224,43 @@ These escape hatches are the supported way to reach undocumented behavior from J
 
 ## Authentication
 
-Pass credentials to the generated client constructor. Environment variables are read automatically when supported by the target runtime.
+Pass credentials to the client builder's setters, or call `fromEnv()` to read them from JVM system properties and environment variables. `builder()` reads no credential from either.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `bearerAuth` | `String` | - | Credential for the BearerAuth client option. Defaults to BEARER_AUTH. |
-| `oAuth2` | `String` | - | Authorization code with PKCE (S256), for apps acting on behalf of a Scalar user. Each scope implies the weaker ones. Defaults to SCALAR_OAUTH_TOKEN. |
+| `bearerAuth` | `String` | - | Credential for the BearerAuth client option. `fromEnv()` reads the `scalar.bearerAuth` system property, else the `BEARER_AUTH` environment variable. |
+| `oAuth2` | `String` | - | Authorization code with PKCE (S256), for apps acting on behalf of a Scalar user. Each scope implies the weaker ones. `fromEnv()` reads the `scalar.oauthToken` system property, else the `SCALAR_OAUTH_TOKEN` environment variable. |
 
 Declared schemes:
 
 - `BearerAuth` bearer token
 - `OAuth2` OAuth2/OpenID Connect
+
+### Environment variables
+
+`fromEnv()` reads the JVM system properties and environment variables below. Call it on the builder to combine it with other options: it sets an option only when its variable or property is set, except the log level, which it always sets, so call `logLevel(…)` and any setter that should win over the environment after it.
+
+```java
+import com.scalar.api.client.ScalarClient;
+import com.scalar.api.client.okhttp.ScalarOkHttpClient;
+
+ScalarClient client = ScalarOkHttpClient.fromEnv();
+
+ScalarClient configured = ScalarOkHttpClient.builder()
+    .fromEnv()
+    .maxRetries(3)
+    .build();
+```
+
+| Setter | System property | Environment variable |
+| --- | --- | --- |
+| `bearerAuth` | `scalar.bearerAuth` | `BEARER_AUTH` |
+| `oAuth2` | `scalar.oauthToken` | `SCALAR_OAUTH_TOKEN` |
+| `baseUrl` | `scalar.baseUrl` | `SCALAR_BASE_URL` |
+| `putHeader` | - | `SCALAR_CUSTOM_HEADERS`, one `Name: value` header per line |
+| `logLevel` | - | `SCALAR_LOG`: `info`, `error` or `debug` in any case, and `OFF` for anything else or when unset |
+
+A system property takes precedence over the environment variable in its row. `SCALAR_LOG` is also read without `fromEnv()`: see [Logging](#logging).
 
 <br />
 
@@ -279,9 +304,10 @@ ScalarClient client = ScalarOkHttpClient.builder()
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `bearerAuth` | `String` | `System.getenv("BEARER_AUTH")` | Credential for the BearerAuth client option. |
-| `oAuth2` | `String` | `System.getenv("SCALAR_OAUTH_TOKEN")` | Authorization code with PKCE (S256), for apps acting on behalf of a Scalar user. Each scope implies the weaker ones. |
-| `baseUrl` | `String` | - | Override the default API base URL. |
+| `bearerAuth` | `String` | - | Credential for the BearerAuth client option. `fromEnv()` reads the `scalar.bearerAuth` system property, else the `BEARER_AUTH` environment variable. |
+| `oAuth2` | `String` | - | Authorization code with PKCE (S256), for apps acting on behalf of a Scalar user. Each scope implies the weaker ones. `fromEnv()` reads the `scalar.oauthToken` system property, else the `SCALAR_OAUTH_TOKEN` environment variable. |
+| `baseUrl` | `String` | `"https://access.scalar.com"` | Override the default API base URL. `fromEnv()` reads the `scalar.baseUrl` system property, else the `SCALAR_BASE_URL` environment variable. |
+| `logLevel` | `LogLevel` | `LogLevel.Companion.fromEnv()` | How much of each request, response and retry is logged. The default reads the `SCALAR_LOG` environment variable, so it applies without `fromEnv()`. |
 | `putHeader` | `(String, String) -> Builder` | - | Set a header sent with every request. |
 | `putQueryParam` | `(String, String) -> Builder` | - | Set a query parameter sent with every request. |
 | `timeout` | `java.time.Duration` | `Duration.ofMinutes(1)` | Maximum time to wait for a response before aborting a request. |
@@ -320,7 +346,7 @@ Generated clients support request timeouts and retry temporary failures such as 
 ## Logging
 
 - Set `logLevel` on `ClientOptions.Builder` to control request, response, and retry logging.
-- Use `fromEnv()` to seed generated auth options from environment variables and JVM system properties.
+- Or set the `SCALAR_LOG` environment variable to `info`, `error` or `debug` (in any case): every builder starts from the level it names, whether or not it calls `fromEnv()`.
 
 <br />
 

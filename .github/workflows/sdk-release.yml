@@ -29,21 +29,57 @@ jobs:
           java-version: "21"
       # `enhanced` (the default) is proprietary — free for public repos, a free preview for
       # private. `basic` is MIT `actions/cache` but keeps no restore keys: a dependency change
-      # rebuilds the cache cold.
+      # rebuilds the cache cold. Its key hashes every `*.gradle*` file, which is why the SDK's
+      # version lives in `gradle.properties`: a release commit's bump leaves the key, and the
+      # cache, as they were.
       - uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
         with:
           cache-provider: basic
-      - run: ./gradlew build
+      # Maven Central rate-limits shared runner addresses with HTTP 429, and a job that misses the
+      # cache above (the first after a dependency change) downloads the whole build classpath.
+      # GRADLE_OPTS gives each download more tries; a build that still fails on a 429 runs again
+      # after a pause, keeping what it already fetched. Any other failure fails at once. A
+      # rate-limited plugin marker lookup reports only "could not resolve plugin artifact", with no
+      # status code, so that counts as a 429 too; a plugin that truly is missing fails after the
+      # same three attempts.
+      #
+      # `shell: bash` is load-bearing: GitHub's default for `run:` is `bash -e {0}`, which has no
+      # `pipefail`, so the `| tee` below would report tee's success for a failed build, and the job
+      # would go on to publish it. `shell: bash` runs `bash --noprofile --norc -eo pipefail {0}`.
+      - name: Build
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew build 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"; then
+              exit 0
+            fi
+            if ! grep -qE 'status code 429|could not resolve plugin artifact' "$RUNNER_TEMP/gradle-build.log"; then
+              exit 1
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::A dependency or plugin download was rate-limited (HTTP 429) or could not be resolved, retrying the build in $((attempt * 60))s."
+              sleep $((attempt * 60))
+            fi
+          done
+          echo "::error::Dependency or plugin downloads were still rate-limited (HTTP 429) or unresolved after 3 build attempts; the first error above names the repository."
+          exit 1
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.internal.repository.initial.backoff=5000"
+      # Only GRADLE_OPTS here, never a loop: a second `publishToMavenCentral` after a failure late
+      # in the task could upload a second deployment of the same version. The check below skips
+      # only a version already released to Maven Central, and it cannot tell a rate-limited answer
+      # from a missing one, so check the Central Portal for a pending deployment before re-running.
       - name: Publish to Maven Central
         run: |
           GROUP_PATH="$(echo 'com.scalar.api' | tr '.' '/')"
-          VERSION="$(sed -n 's/^[[:space:]]*version = "\(.*\)"$/\1/p' build.gradle.kts | head -n1)"
+          VERSION="$(sed -n 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*\([^[:space:]]*\).*$/\1/p' gradle.properties | head -n1)"
           if curl -sf -A "scalar-sdk-release" -o /dev/null "https://repo1.maven.org/maven2/${GROUP_PATH}/scalar-java/${VERSION}/scalar-java-${VERSION}.pom"; then
             echo "com.scalar.api:scalar-java:${VERSION} already on Maven Central, skipping"
           else
             ./gradlew publishToMavenCentral --no-configuration-cache
           fi
         env:
+          GRADLE_OPTS: "-Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.internal.repository.initial.backoff=5000"
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME || secrets.SONATYPE_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD || secrets.SONATYPE_PASSWORD }}
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.MAVEN_GPG_PRIVATE_KEY || secrets.GPG_SIGNING_KEY }}

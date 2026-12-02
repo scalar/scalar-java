@@ -51,4 +51,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
         with:
           cache-provider: basic
+      # Gives each dependency download more tries before Gradle gives up on Maven Central, which
+      # rate-limits shared runner addresses with HTTP 429. A run that still fails that way is a
+      # re-run away, so this job does not loop the whole build the way the release job does.
       - run: ./gradlew build
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.internal.repository.initial.backoff=5000"

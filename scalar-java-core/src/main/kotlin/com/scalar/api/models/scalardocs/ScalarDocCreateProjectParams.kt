@@ -63,6 +63,12 @@ private constructor(
      * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
      *   server responded with an unexpected value).
      */
+    fun gitlabRepository(): Optional<GitlabRepository> = body.gitlabRepository()
+
+    /**
+     * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
+     *   server responded with an unexpected value).
+     */
     fun isPrivate(): Optional<Boolean> = body.isPrivate()
 
     /**
@@ -107,6 +113,14 @@ private constructor(
      * type.
      */
     fun _githubRepository(): JsonField<GithubRepository> = body._githubRepository()
+
+    /**
+     * Returns the raw JSON value of [gitlabRepository].
+     *
+     * Unlike [gitlabRepository], this method doesn't throw if the JSON field has an unexpected
+     * type.
+     */
+    fun _gitlabRepository(): JsonField<GitlabRepository> = body._gitlabRepository()
 
     /**
      * Returns the raw JSON value of [isPrivate].
@@ -233,6 +247,21 @@ private constructor(
          */
         fun githubRepository(githubRepository: JsonField<GithubRepository>) = apply {
             body.githubRepository(githubRepository)
+        }
+
+        fun gitlabRepository(gitlabRepository: GitlabRepository) = apply {
+            body.gitlabRepository(gitlabRepository)
+        }
+
+        /**
+         * Sets [Builder.gitlabRepository] to an arbitrary JSON value.
+         *
+         * You should usually call [Builder.gitlabRepository] with a well-typed [GitlabRepository]
+         * value instead. This method is primarily for setting the field to an undocumented or not
+         * yet supported value.
+         */
+        fun gitlabRepository(gitlabRepository: JsonField<GitlabRepository>) = apply {
+            body.gitlabRepository(gitlabRepository)
         }
 
         fun isPrivate(isPrivate: Boolean) = apply { body.isPrivate(isPrivate) }
@@ -406,6 +435,7 @@ private constructor(
         "bitbucketRepository",
         "blank",
         "githubRepository",
+        "gitlabRepository",
         "isPrivate",
         "slug",
     )
@@ -417,6 +447,7 @@ private constructor(
         private val bitbucketRepository: JsonField<BitbucketRepository>,
         private val blank: JsonField<Boolean>,
         private val githubRepository: JsonField<GithubRepository>,
+        private val gitlabRepository: JsonField<GitlabRepository>,
         private val isPrivate: JsonField<Boolean>,
         private val slug: JsonField<String>,
         private val additionalProperties: MutableMap<String, JsonValue>,
@@ -435,6 +466,9 @@ private constructor(
             @JsonProperty("githubRepository")
             @ExcludeMissing
             githubRepository: JsonField<GithubRepository> = JsonMissing.of(),
+            @JsonProperty("gitlabRepository")
+            @ExcludeMissing
+            gitlabRepository: JsonField<GitlabRepository> = JsonMissing.of(),
             @JsonProperty("isPrivate")
             @ExcludeMissing
             isPrivate: JsonField<Boolean> = JsonMissing.of(),
@@ -445,6 +479,7 @@ private constructor(
             bitbucketRepository,
             blank,
             githubRepository,
+            gitlabRepository,
             isPrivate,
             slug,
             mutableMapOf(),
@@ -481,6 +516,13 @@ private constructor(
          */
         fun githubRepository(): Optional<GithubRepository> =
             githubRepository.getOptional("githubRepository")
+
+        /**
+         * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
+         *   server responded with an unexpected value).
+         */
+        fun gitlabRepository(): Optional<GitlabRepository> =
+            gitlabRepository.getOptional("gitlabRepository")
 
         /**
          * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
@@ -536,6 +578,16 @@ private constructor(
         fun _githubRepository(): JsonField<GithubRepository> = githubRepository
 
         /**
+         * Returns the raw JSON value of [gitlabRepository].
+         *
+         * Unlike [gitlabRepository], this method doesn't throw if the JSON field has an unexpected
+         * type.
+         */
+        @JsonProperty("gitlabRepository")
+        @ExcludeMissing
+        fun _gitlabRepository(): JsonField<GitlabRepository> = gitlabRepository
+
+        /**
          * Returns the raw JSON value of [isPrivate].
          *
          * Unlike [isPrivate], this method doesn't throw if the JSON field has an unexpected type.
@@ -583,6 +635,7 @@ private constructor(
             private var bitbucketRepository: JsonField<BitbucketRepository> = JsonMissing.of()
             private var blank: JsonField<Boolean> = JsonMissing.of()
             private var githubRepository: JsonField<GithubRepository> = JsonMissing.of()
+            private var gitlabRepository: JsonField<GitlabRepository> = JsonMissing.of()
             private var isPrivate: JsonField<Boolean> = JsonMissing.of()
             private var slug: JsonField<String> = JsonMissing.of()
             private var additionalProperties: MutableMap<String, JsonValue> = mutableMapOf()
@@ -594,6 +647,7 @@ private constructor(
                 bitbucketRepository = body.bitbucketRepository
                 blank = body.blank
                 githubRepository = body.githubRepository
+                gitlabRepository = body.gitlabRepository
                 isPrivate = body.isPrivate
                 slug = body.slug
                 additionalProperties = body.additionalProperties.toMutableMap()
@@ -660,6 +714,20 @@ private constructor(
                 this.githubRepository = githubRepository
             }
 
+            fun gitlabRepository(gitlabRepository: GitlabRepository) =
+                gitlabRepository(JsonField.of(gitlabRepository))
+
+            /**
+             * Sets [Builder.gitlabRepository] to an arbitrary JSON value.
+             *
+             * You should usually call [Builder.gitlabRepository] with a well-typed
+             * [GitlabRepository] value instead. This method is primarily for setting the field to
+             * an undocumented or not yet supported value.
+             */
+            fun gitlabRepository(gitlabRepository: JsonField<GitlabRepository>) = apply {
+                this.gitlabRepository = gitlabRepository
+            }
+
             fun isPrivate(isPrivate: Boolean) = isPrivate(JsonField.of(isPrivate))
 
             /**
@@ -721,6 +789,7 @@ private constructor(
                     bitbucketRepository,
                     blank,
                     githubRepository,
+                    gitlabRepository,
                     isPrivate,
                     slug,
                     additionalProperties.toMutableMap(),
@@ -748,6 +817,7 @@ private constructor(
             bitbucketRepository().ifPresent { it.validate() }
             blank()
             githubRepository().ifPresent { it.validate() }
+            gitlabRepository().ifPresent { it.validate() }
             isPrivate()
             slug()
             validated = true
@@ -774,6 +844,7 @@ private constructor(
                 (bitbucketRepository.asKnown().getOrNull()?.validity() ?: 0) +
                 (if (blank.asKnown().isPresent) 1 else 0) +
                 (githubRepository.asKnown().getOrNull()?.validity() ?: 0) +
+                (gitlabRepository.asKnown().getOrNull()?.validity() ?: 0) +
                 (if (isPrivate.asKnown().isPresent) 1 else 0) +
                 (if (slug.asKnown().isPresent) 1 else 0)
 
@@ -788,6 +859,7 @@ private constructor(
                 bitbucketRepository == other.bitbucketRepository &&
                 blank == other.blank &&
                 githubRepository == other.githubRepository &&
+                gitlabRepository == other.gitlabRepository &&
                 isPrivate == other.isPrivate &&
                 slug == other.slug &&
                 additionalProperties == other.additionalProperties
@@ -800,6 +872,7 @@ private constructor(
                 bitbucketRepository,
                 blank,
                 githubRepository,
+                gitlabRepository,
                 isPrivate,
                 slug,
                 additionalProperties,
@@ -809,7 +882,7 @@ private constructor(
         override fun hashCode(): Int = hashCode
 
         override fun toString() =
-            "Body{name=$name, provider=$provider, bitbucketRepository=$bitbucketRepository, blank=$blank, githubRepository=$githubRepository, isPrivate=$isPrivate, slug=$slug, additionalProperties=$additionalProperties}"
+            "Body{name=$name, provider=$provider, bitbucketRepository=$bitbucketRepository, blank=$blank, githubRepository=$githubRepository, gitlabRepository=$gitlabRepository, isPrivate=$isPrivate, slug=$slug, additionalProperties=$additionalProperties}"
     }
 
     class Provider @JsonCreator private constructor(private val value: JsonField<String>) : Enum {
@@ -832,6 +905,8 @@ private constructor(
 
             @JvmField val BITBUCKET = of("bitbucket")
 
+            @JvmField val GITLAB = of("gitlab")
+
             @JvmStatic fun of(value: String) = Provider(JsonField.of(value))
         }
 
@@ -840,6 +915,7 @@ private constructor(
             FORGEJO,
             GITHUB,
             BITBUCKET,
+            GITLAB,
         }
 
         /**
@@ -855,6 +931,7 @@ private constructor(
             FORGEJO,
             GITHUB,
             BITBUCKET,
+            GITLAB,
             /** An enum member indicating that [Provider] was instantiated with an unknown value. */
             _UNKNOWN,
         }
@@ -871,6 +948,7 @@ private constructor(
                 FORGEJO -> Value.FORGEJO
                 GITHUB -> Value.GITHUB
                 BITBUCKET -> Value.BITBUCKET
+                GITLAB -> Value.GITLAB
                 else -> Value._UNKNOWN
             }
 
@@ -888,6 +966,7 @@ private constructor(
                 FORGEJO -> Known.FORGEJO
                 GITHUB -> Known.GITHUB
                 BITBUCKET -> Known.BITBUCKET
+                GITLAB -> Known.GITLAB
                 else -> throw ScalarInvalidDataException("Unknown Provider: $value")
             }
 
@@ -1374,6 +1453,169 @@ private constructor(
 
         override fun toString() =
             "BitbucketRepository{repoUuid=$repoUuid, workspaceUuid=$workspaceUuid, additionalProperties=$additionalProperties}"
+    }
+
+    @com.fasterxml.jackson.annotation.JsonPropertyOrder("id")
+    class GitlabRepository
+    @JsonCreator(mode = JsonCreator.Mode.DISABLED)
+    private constructor(
+        private val id: JsonField<Long>,
+        private val additionalProperties: MutableMap<String, JsonValue>,
+    ) {
+
+        @JsonCreator
+        private constructor(
+            @JsonProperty("id") @ExcludeMissing id: JsonField<Long> = JsonMissing.of(),
+        ) : this(id, mutableMapOf())
+
+        /**
+         * @throws ScalarInvalidDataException if the JSON field has an unexpected type or is
+         *   unexpectedly missing or null (e.g. if the server responded with an unexpected value).
+         */
+        fun id(): Long = id.getRequired("id")
+
+        /**
+         * Returns the raw JSON value of [id].
+         *
+         * Unlike [id], this method doesn't throw if the JSON field has an unexpected type.
+         */
+        @JsonProperty("id") @ExcludeMissing fun _id(): JsonField<Long> = id
+
+        @JsonAnySetter
+        private fun putAdditionalProperty(key: String, value: JsonValue) {
+            additionalProperties.put(key, value)
+        }
+
+        @JsonAnyGetter
+        @ExcludeMissing
+        fun _additionalProperties(): Map<String, JsonValue> =
+            Collections.unmodifiableMap(additionalProperties)
+
+        fun toBuilder() = Builder().from(this)
+
+        companion object {
+
+            /**
+             * Returns a mutable builder for constructing an instance of [GitlabRepository].
+             *
+             * The following fields are required:
+             * ```java
+             * .id()
+             * ```
+             */
+            @JvmStatic fun builder() = Builder()
+        }
+
+        /** A builder for [GitlabRepository]. */
+        class Builder internal constructor() {
+
+            private var id: JsonField<Long>? = null
+            private var additionalProperties: MutableMap<String, JsonValue> = mutableMapOf()
+
+            @JvmSynthetic
+            internal fun from(gitlabRepository: GitlabRepository) = apply {
+                id = gitlabRepository.id
+                additionalProperties = gitlabRepository.additionalProperties.toMutableMap()
+            }
+
+            fun id(id: Long) = id(JsonField.of(id))
+
+            /**
+             * Sets [Builder.id] to an arbitrary JSON value.
+             *
+             * You should usually call [Builder.id] with a well-typed [Long] value instead. This
+             * method is primarily for setting the field to an undocumented or not yet supported
+             * value.
+             */
+            fun id(id: JsonField<Long>) = apply { this.id = id }
+
+            fun additionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
+                this.additionalProperties.clear()
+                putAllAdditionalProperties(additionalProperties)
+            }
+
+            fun putAdditionalProperty(key: String, value: JsonValue) = apply {
+                additionalProperties.put(key, value)
+            }
+
+            fun putAllAdditionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
+                this.additionalProperties.putAll(additionalProperties)
+            }
+
+            fun removeAdditionalProperty(key: String) = apply { additionalProperties.remove(key) }
+
+            fun removeAllAdditionalProperties(keys: Set<String>) = apply {
+                keys.forEach(::removeAdditionalProperty)
+            }
+
+            /**
+             * Returns an immutable instance of [GitlabRepository].
+             *
+             * Further updates to this [Builder] will not mutate the returned instance.
+             *
+             * The following fields are required:
+             * ```java
+             * .id()
+             * ```
+             *
+             * @throws IllegalStateException if any required field is unset.
+             */
+            fun build(): GitlabRepository =
+                GitlabRepository(checkRequired("id", id), additionalProperties.toMutableMap())
+        }
+
+        private var validated: Boolean = false
+
+        /**
+         * Validates that the types of all values in this object match their expected types
+         * recursively.
+         *
+         * This method is _not_ forwards compatible with new types from the API for existing fields.
+         *
+         * @throws ScalarInvalidDataException if any value type in this object doesn't match its
+         *   expected type.
+         */
+        fun validate(): GitlabRepository = apply {
+            if (validated) {
+                return@apply
+            }
+
+            id()
+            validated = true
+        }
+
+        fun isValid(): Boolean =
+            try {
+                validate()
+                true
+            } catch (e: ScalarInvalidDataException) {
+                false
+            }
+
+        /**
+         * Returns a score indicating how many valid values are contained in this object
+         * recursively.
+         *
+         * Used for best match union deserialization.
+         */
+        @JvmSynthetic internal fun validity(): Int = (if (id.asKnown().isPresent) 1 else 0)
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) {
+                return true
+            }
+
+            return other is GitlabRepository &&
+                id == other.id &&
+                additionalProperties == other.additionalProperties
+        }
+
+        private val hashCode: Int by lazy { Objects.hash(id, additionalProperties) }
+
+        override fun hashCode(): Int = hashCode
+
+        override fun toString() =
+            "GitlabRepository{id=$id, additionalProperties=$additionalProperties}"
     }
 
     override fun equals(other: Any?): Boolean {

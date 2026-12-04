@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.0](https://github.com/scalar/scalar-java/compare/v0.4.0...v0.5.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** request-shape post /v1/docs/{}/publish body.commitSha — union in after only (review: direction-dependent; read the hunk)
+
+### Features
+
+* **api:** update SDK surface (3 changes) ([cfce94d](https://github.com/scalar/scalar-java/commit/cfce94dccf89c319f5c624f6ff818fd7ad8b70cb))
+* **api:** update SDK surface (3 changes) ([0adfde6](https://github.com/scalar/scalar-java/commit/0adfde6de1a145943f75265633ecfaa4ddc33ac2))
+
+
+### Chores
+
+* **api:** update generated SDK content ([92c4de9](https://github.com/scalar/scalar-java/commit/92c4de9805fc70758195b59cf1f31a6fea09aa53))
+
 ## [0.4.0](https://github.com/scalar/scalar-java/compare/v0.3.0...v0.4.0) (2026-11-25)
 
 

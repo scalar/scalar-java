@@ -156,6 +156,8 @@ final class ScalarDocServiceTest {
                           .workspaceUuid("{12345678-1234-4234-8234-123456789abc}")
                           .repoUuid("{abcdef01-1234-4234-8234-123456789abc}")
                           .build())
+                  .gitlabRepository(
+                      ScalarDocCreateProjectParams.GitlabRepository.builder().id(278964L).build())
                   .build();
           var scalarDoc = client.scalarDocs().createProject(params);
         });
@@ -252,7 +254,7 @@ final class ScalarDocServiceTest {
           ScalarDocPublishProjectParams params =
               ScalarDocPublishProjectParams.builder()
                   .slug("acme-docs")
-                  .commitSha("0123456789abcdef0123456789abcdef01234567")
+                  .commitSha(ScalarDocPublishProjectParams.CommitSha.ofString(""))
                   .preview(false)
                   .configPath("scalar.config.json")
                   .build();

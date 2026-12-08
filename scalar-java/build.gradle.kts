@@ -1,6 +1,6 @@
 plugins {
-    id("scalar.kotlin")
-    id("scalar.publish")
+    id("sdk.kotlin")
+    id("sdk.publish")
 }
 
 dependencies {

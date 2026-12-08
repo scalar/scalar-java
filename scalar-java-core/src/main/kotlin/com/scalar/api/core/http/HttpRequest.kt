@@ -47,8 +47,14 @@ private constructor(
 
     fun toBuilder(): Builder = Builder().from(this)
 
+    // Each value is printed through the logging client's printed-URL redaction: a caller can put
+    // `user:password@` or a credential query parameter in the base URL, and a path segment can hold
+    // a
+    // URL; `headers` and `queryParams` mask their own values. Value by value rather than over the
+    // whole string, where a credential value would run on through the `]` and `,` that follow it.
+    // The request itself keeps every value as given.
     override fun toString(): String =
-        "HttpRequest{method=$method, baseUrl=$baseUrl, pathSegments=$pathSegments, headers=$headers, queryParams=$queryParams, body=$body}"
+        "HttpRequest{method=$method, baseUrl=${redactPrintedUrls(printableBaseUrl(baseUrl))}, pathSegments=${pathSegments.map(::redactPrintedUrls)}, headers=$headers, queryParams=$queryParams, body=$body}"
 
     companion object {
         @JvmStatic fun builder() = Builder()

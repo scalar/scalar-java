@@ -25,10 +25,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      # The generator formats with ktrs, which is held byte-identical to this ktfmt release; the real
-      # jar verifies that. From the ktfmt GitHub release rather than Maven Central, which stopped
-      # receiving ktfmt releases after 0.64. A release asset can be replaced after publication, so
-      # the download is checked against the jar's pinned SHA-256 before it runs.
+      # The generator formats with nishfmt or ktrs, both held byte-identical to this ktfmt release;
+      # the real jar verifies that. From the ktfmt GitHub release rather than Maven Central, which
+      # stopped receiving ktfmt releases after 0.64. A release asset can be replaced after
+      # publication, so the download is checked against the jar's pinned SHA-256 before it runs.
       - name: ktfmt
         run: |
           curl -fsSL -o /tmp/ktfmt.jar \

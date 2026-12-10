@@ -2,9 +2,13 @@
 
 package com.scalar.api.core.http
 
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.node.JsonNodeFactory
+import com.fasterxml.jackson.databind.node.TextNode
 import com.scalar.api.core.LogLevel
 import com.scalar.api.core.RequestOptions
 import com.scalar.api.core.checkRequired
+import com.scalar.api.core.jsonMapper
 import com.scalar.api.core.toImmutable
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -58,7 +62,7 @@ private constructor(
             try {
                 httpClient.execute(loggingRequest, requestOptions)
             } catch (e: Throwable) {
-                logFailure(e, Duration.between(before, OffsetDateTime.now(clock)))
+                logFailure(request, e, Duration.between(before, OffsetDateTime.now(clock)))
                 throw e
             }
 
@@ -77,7 +81,7 @@ private constructor(
             try {
                 httpClient.executeAsync(loggingRequest, requestOptions)
             } catch (e: Throwable) {
-                logFailure(e, Duration.between(before, OffsetDateTime.now(clock)))
+                logFailure(request, e, Duration.between(before, OffsetDateTime.now(clock)))
                 // Hand-completed rather than `CompletableFuture.failedFuture`, which is Java 9.
                 val failed = CompletableFuture<HttpResponse>()
                 failed.completeExceptionally(e)
@@ -87,7 +91,7 @@ private constructor(
         return future.handle { response, error ->
             val took = Duration.between(before, OffsetDateTime.now(clock))
             if (error != null) {
-                logFailure(unwrapCompletionException(error), took)
+                logFailure(request, unwrapCompletionException(error), took)
                 throw error
             }
             logResponse(
@@ -104,7 +108,9 @@ private constructor(
 
         System.err.println(
             buildString {
-                append("--> ${request.method} ${request.url()}")
+                append(
+                    "--> ${request.method} ${redactPrintedUrls(requestLineUrl(request, request.url()))}",
+                )
                 request.body?.let {
                     val length = it.contentLength()
                     append(if (length >= 0) " ($length-byte body)" else " (unknown-length body)")
@@ -153,7 +159,7 @@ private constructor(
         return LoggingHttpResponse(response)
     }
 
-    private fun logFailure(error: Throwable, took: Duration) {
+    private fun logFailure(request: HttpRequest, error: Throwable, took: Duration) {
         if (!level.shouldLog(LogLevel.ERROR)) {
             return
         }
@@ -161,7 +167,15 @@ private constructor(
         System.err.println(
             buildString {
                 append("<-- !! ${error.javaClass.simpleName}")
-                error.message?.let { append(": $it") }
+                // When the pattern cannot mask the base URL's userinfo whole, the failure can
+                // quote a slice of it (`Invalid URL port: "pa"`, or the host OkHttp read from it)
+                // that no pattern recognises, so the message is withheld rather than guessed at.
+                error.message?.let {
+                    append(
+                        if (isWellFormedBaseUrl(request.baseUrl)) ": ${redactPrintedUrls(it)}"
+                        else ": $MALFORMED_BASE_URL_MESSAGE",
+                    )
+                }
                 append(" (${took.format()})")
             },
         )
@@ -173,7 +187,9 @@ private constructor(
     private fun logHeaders(headers: Headers) =
         headers.names().forEach { name ->
             headers.values(name).forEach { value ->
-                System.err.println("$name: ${if (redactedHeaders.contains(name)) "██" else value}")
+                System.err.println(
+                    "$name: ${if (redactedHeaders.contains(name)) "██" else redactPrintedUrls(value)}",
+                )
             }
         }
 
@@ -541,7 +557,7 @@ private class LoggingBuffer(charset: Charset?) {
                 "(omitted line is not valid $charset)"
             }
         buffer.reset()
-        System.err.println(line)
+        System.err.println(redactPrintedUrls(line.toString()))
     }
 }
 
@@ -633,3 +649,337 @@ private fun Duration.format(): String =
             }
         }
     }
+
+/**
+ * What a printed credential becomes, in a URL's userinfo and in a credential query value alike: the
+ * mask the printed-URL policy fixes for every SDK, so a log line reads the same whatever printed
+ * it.
+ */
+private const val PRINTED_URL_MASK = "***"
+
+/**
+ * Common names a credential travels under in a query or fragment, masked in printed text even when
+ * this SDK declares no such parameter: a URL quoted in a server's error body or a `Location` header
+ * may carry one. Matched ignoring ASCII case. The generator writes the one list every SDK shares.
+ */
+private val COMMON_CREDENTIAL_QUERY_KEYS: List<String> =
+    listOf(
+        "access_token",
+        "api-key",
+        "api_key",
+        "apikey",
+        "auth",
+        "auth_token",
+        "client_assertion",
+        "client_secret",
+        "id_token",
+        "key",
+        "password",
+        "private_token",
+        "refresh_token",
+        "secret",
+        "sig",
+        "signature",
+        "token",
+        "x-amz-credential",
+        "x-amz-security-token",
+        "x-amz-signature",
+        "x-api-key",
+        "x-goog-credential",
+        "x-goog-signature",
+    )
+
+/**
+ * The query keys whose values printed text masks: the SDK's own credential query parameters, then
+ * [COMMON_CREDENTIAL_QUERY_KEYS], lower-cased ASCII only.
+ */
+private val PRINTED_QUERY_KEYS: List<String> =
+    (listOf<String>() + COMMON_CREDENTIAL_QUERY_KEYS)
+        // An empty name would match right after every `?`, `&` or `#` an `=` follows.
+        .filter { it.isNotEmpty() }
+        .map(::asciiLower)
+        .distinct()
+
+/**
+ * Returns [text] with every credential in a URL it holds masked: each URL userinfo, then each value
+ * of a credential query or fragment parameter.
+ *
+ * Every printed surface goes through it: the request line, a failure's message, header values, body
+ * lines and `HttpRequest.toString`. Only what is printed is masked; a URL or request handed to the
+ * caller keeps the credentials it was given, since changing it would change where, and as whom, the
+ * request goes. Both passes are scans rather than a backtracking regex, so a hostile error body
+ * full of `//` with no `@` costs linear time.
+ */
+@JvmSynthetic
+internal fun redactPrintedUrls(text: String): String =
+    redactPrintedQuery(redactPrintedUserinfo(text), PRINTED_QUERY_KEYS)
+
+/**
+ * Returns [value] serialized as JSON for an exception message, with every string in it, object keys
+ * included, put through [redactPrintedUrls] first.
+ *
+ * Masking runs on each decoded string rather than on the serialized text, because serializing
+ * escapes every backslash again: a string holding a JSON-escaped URL (`https:\/\/user:pass@host`,
+ * as an encoder that escapes `/` writes it) would print with doubled backslashes, which no userinfo
+ * run starts from, and its credential would reach the message.
+ */
+@JvmSynthetic
+internal fun printableJson(value: Any): String =
+    jsonMapper().writeValueAsString(maskJsonStrings(jsonMapper().valueToTree<JsonNode>(value)))
+
+/** Copies [node] with every text value and object key put through [redactPrintedUrls]. */
+private fun maskJsonStrings(node: JsonNode): JsonNode =
+    when {
+        node.isTextual -> TextNode.valueOf(redactPrintedUrls(node.textValue()))
+        node.isArray ->
+            JsonNodeFactory.instance.arrayNode().also { copy ->
+                node.forEach { copy.add(maskJsonStrings(it)) }
+            }
+        node.isObject ->
+            JsonNodeFactory.instance.objectNode().also { copy ->
+                node.fields().forEach { (key, child) ->
+                    copy.set<JsonNode>(redactPrintedUrls(key), maskJsonStrings(child))
+                }
+            }
+        else -> node
+    }
+
+/**
+ * Lower-cases ASCII letters only, so no Unicode case folding (a dotless i, a long s) can match a
+ * key.
+ */
+private fun asciiLower(value: String): String =
+    buildString(value.length) {
+        for (char in value) append(if (char in 'A'..'Z') char + ('a' - 'A') else char)
+    }
+
+/** ASCII whitespace: space, tab, line feed, carriage return, form feed and vertical tab. */
+private fun isPrintedWhitespace(char: Char): Boolean =
+    char == ' ' ||
+        char == '\t' ||
+        char == '\n' ||
+        char == '\r' ||
+        char == '\u000C' ||
+        char == '\u000B'
+
+/** The length of a userinfo run start at [index] (`//` or its JSON-escaped `\/\/`), or 0. */
+private fun runStartLength(text: String, index: Int): Int =
+    when {
+        text.startsWith("//", index) -> 2
+        text.startsWith("\\/\\/", index) -> 4
+        else -> 0
+    }
+
+/**
+ * Whether [char] ends a userinfo run: whitespace, `"`, `<`, `>`, a backtick, `?` or `#`.
+ *
+ * `/`, `:`, `,`, `'`, `;`, `)` and `@` do not, since a password can hold any of them, so a `://`
+ * inside one starts no new run; masking from the slashes to the run's last `@` covers it whole.
+ */
+private fun endsUserinfoRun(char: Char): Boolean =
+    isPrintedWhitespace(char) ||
+        char == '"' ||
+        char == '<' ||
+        char == '>' ||
+        char == '`' ||
+        char == '?' ||
+        char == '#'
+
+/**
+ * Masks every URL userinfo in [text]: from each `//` (or `\/\/`, which a JSON encoder that escapes
+ * slashes writes) to the last `@` before the run ends, which is where a URL parser ends the
+ * userinfo, since a password or an email user name can hold an `@`. User name and password are
+ * masked together, as a bare user name is often the token. `file:///` is skipped: its authority is
+ * empty, so a stack frame's `@scope` path keeps its text. An `@` in a path is masked with the host,
+ * which prints too little rather than a password that holds a `/`.
+ */
+private fun redactPrintedUserinfo(text: String): String {
+    val out = StringBuilder(text.length)
+    var index = 0
+    while (index < text.length) {
+        val slashes = runStartLength(text, index)
+        if (slashes == 0) {
+            out.append(text[index])
+            index += 1
+            continue
+        }
+        val start = index + slashes
+        if (
+            index >= 5 &&
+                asciiLower(text.substring(index - 5, index)) == "file:" &&
+                (text.startsWith("/", start) || text.startsWith("\\/", start))
+        ) {
+            out.append(text, index, start)
+            index = start
+            continue
+        }
+        var end = start
+        while (end < text.length && !endsUserinfoRun(text[end])) end += 1
+        // Searched back within the run only, so each character is looked at a bounded number of
+        // times
+        // however many runs the text holds.
+        var at = end - 1
+        while (at >= start && text[at] != '@') at -= 1
+        if (at >= start)
+            out.append(text, index, start).append(PRINTED_URL_MASK).append(text, at, end)
+        else out.append(text, index, end)
+        index = end
+    }
+    return out.toString()
+}
+
+/**
+ * Whether the JSON escape `\u` + [hex] starts at [index]: the `\u` as written, its four hex digits
+ * in either case, since encoders differ (`\u003c`, `\u003C`).
+ */
+private fun jsonEscapeAt(text: String, index: Int, hex: String): Boolean =
+    text.startsWith("\\u", index) &&
+        index + 6 <= text.length &&
+        asciiLower(text.substring(index + 2, index + 6)) == hex
+
+/**
+ * Whether a credential query value ends at [index]: `&`, `#`, whitespace, `"`, `<`, `>`, a
+ * backtick, or the JSON escape of `&`, `<` or `>`. `'` and `)` do not, as a value can hold them
+ * raw.
+ */
+private fun endsQueryValue(text: String, index: Int): Boolean {
+    val char = text[index]
+    return isPrintedWhitespace(char) ||
+        char == '&' ||
+        char == '#' ||
+        char == '"' ||
+        char == '<' ||
+        char == '>' ||
+        char == '`' ||
+        (char == '\\' &&
+            (jsonEscapeAt(text, index, "0026") ||
+                jsonEscapeAt(text, index, "003c") ||
+                jsonEscapeAt(text, index, "003e")))
+}
+
+/**
+ * Masks the value of each [keys] parameter in [text]. A key counts right after `?`, `&`, `#` (a
+ * token in a fragment) or `\u0026` (the `&` an encoder escaping HTML-significant characters writes
+ * in a JSON body), as a whole name followed by `=`, ignoring ASCII case and keeping its own
+ * spelling. An empty value is masked too, so the output does not tell whether one was set. The
+ * query is otherwise printed as it was: nothing is dropped or reordered. It scans the whole text,
+ * so a credential field in a printed form body is masked as well.
+ */
+private fun redactPrintedQuery(text: String, keys: List<String>): String {
+    val out = StringBuilder(text.length)
+    var index = 0
+    while (index < text.length) {
+        val escaped = text[index] == '\\' && jsonEscapeAt(text, index, "0026")
+        val separator = text[index]
+        val length = if (escaped) 6 else 1
+        out.append(text, index, index + length)
+        index += length
+        if (!escaped && separator != '?' && separator != '&' && separator != '#') continue
+        val key =
+            keys.firstOrNull { name ->
+                index + name.length < text.length &&
+                    text[index + name.length] == '=' &&
+                    asciiLower(text.substring(index, index + name.length)) == name
+            } ?: continue
+        out.append(text, index, index + key.length + 1)
+        index += key.length + 1
+        while (index < text.length && !endsQueryValue(text, index)) index += 1
+        out.append(PRINTED_URL_MASK)
+    }
+    return out.toString()
+}
+
+/**
+ * The scheme and authority of a URL: `scheme://`, then the authority up to the first `/`, `?` or
+ * `#`.
+ */
+private val URL_AUTHORITY_PATTERN: Regex = Regex("^[A-Za-z][A-Za-z0-9+.-]*://([^/?#]*)")
+
+/**
+ * A well-formed authority: optional userinfo ending at the last `@` (the host takes no `@`), then a
+ * host name or bracketed IPv6 address and an optional numeric port. Nothing in it may be whitespace
+ * or one of the characters that end a userinfo run, so a URL this accepts is one
+ * [redactPrintedUrls] masks whole.
+ */
+private val WELL_FORMED_AUTHORITY_PATTERN: Regex =
+    Regex("^([^\\s\"<>`\\\\]*@)?(\\[[0-9A-Fa-f:.]+]|[^\\s\"<>`\\\\:@\\[\\]]+)(:[0-9]*)?$")
+
+/**
+ * What a failure message on a [isWellFormedBaseUrl]-rejected base URL prints instead of its text.
+ */
+private const val MALFORMED_BASE_URL_MESSAGE =
+    "(message withheld: the base URL's credentials cannot be masked reliably)"
+
+/**
+ * Whether [baseUrl] has a scheme and an authority whose userinfo ends where a URL parser ends it,
+ * with no `@` after that authority and no fragment, so that the printed-URL scan and a URL parser
+ * read its credential the same way.
+ *
+ * `false` for a URL with no scheme (`user:pass@host`), which has no `//` for [redactPrintedUrls] to
+ * start a run at, and for userinfo holding a raw `/`, `?` or `#`. [redactPrintedUrls] masks a `/`
+ * in a password, but OkHttp ends the authority there, then either rejects the slice before it
+ * (`http://user:pa/ss@host` fails with `Invalid URL port: "pa"`) or reads it as a host and port
+ * (`http://user:12/34@host`, or a token user name `https://dXNl/cjpw@host`, whose lookup failure
+ * names `dxnl`). Neither message is a URL the scan could recognise. An `@` past the authority is
+ * the mark of all of them, so any such `@` is rejected, in a path or query too
+ * (`https://host/v1?ref=a@b`). A fragment is refused as well: a base URL has no use for one, as
+ * paths go after it. So is a `\` in the authority, which OkHttp ends the authority at as it does a
+ * `/`; userinfo holding whitespace, `"`, `<`, `>` or a backtick, which end a run though OkHttp
+ * percent-encodes them and sends the request; and an authority that is not a host and an optional
+ * numeric port. Surrounding whitespace, which OkHttp trims, is trimmed here.
+ *
+ * A rejected base URL prints as its scheme and the mask alone ([printableBaseUrl]) in the request
+ * line and `HttpRequest.toString`, and the message of a failure on it is withheld
+ * ([printableMessage]), as is the text a redirect error's cause quotes: the cause keeps its
+ * exception's base type, and a URI syntax error keeps its reason. For the URLs above that hides a
+ * credential the scan alone would not; for the rest (an `@` in a path or query, a fragment) it
+ * hides the host and path as well, which costs a diagnostic rather than a credential.
+ */
+private fun isWellFormedBaseUrl(baseUrl: String): Boolean {
+    val trimmed = baseUrl.trim()
+    if ('#' in trimmed) return false
+    val match = URL_AUTHORITY_PATTERN.find(trimmed) ?: return false
+    if (trimmed.indexOf('@', match.range.last + 1) >= 0) return false
+    return WELL_FORMED_AUTHORITY_PATTERN.matches(match.groupValues[1])
+}
+
+/**
+ * The URL the request line prints before the printed-URL pass runs over it: [url] as it is when the
+ * base URL is well formed, and otherwise [printableBaseUrl] followed by only what `url()` appended
+ * to the base URL (its path and query, which it percent-encodes).
+ *
+ * It runs first because the query pass could otherwise eat the `@` a narrower mask would anchor on
+ * (in `http://svc:pa#key=ss@host` the run stops at `#` and `key=` masks the rest), and it drops the
+ * whole base URL rather than masking to an `@` because a base URL that fails the check can hold an
+ * `@` anywhere: masking to the last `@` of `https://host/v1?token=sec@ret` would print `ret`.
+ */
+private fun requestLineUrl(request: HttpRequest, url: String): String {
+    if (isWellFormedBaseUrl(request.baseUrl)) return url
+    val appended =
+        if (url.startsWith(request.baseUrl)) url.substring(request.baseUrl.length) else ""
+    // `url()` adds no `/` after a base URL that ends in one, so put it back after the mask.
+    val slash = if (request.baseUrl.endsWith('/') && !appended.startsWith('/')) "/" else ""
+    return printableBaseUrl(request.baseUrl) + slash + appended
+}
+
+/**
+ * [baseUrl] as printed text: as it is when [isWellFormedBaseUrl], for the printed-URL pass to mask,
+ * and otherwise only its scheme followed by the mask, since a parser and the scan read such a URL
+ * differently and either reading could leave part of a credential showing.
+ */
+@JvmSynthetic
+internal fun printableBaseUrl(baseUrl: String): String =
+    if (isWellFormedBaseUrl(baseUrl)) baseUrl
+    else URL_SCHEME_PREFIX_PATTERN.find(baseUrl)?.value.orEmpty() + PRINTED_URL_MASK
+
+/**
+ * [message] as printed for a request to [baseUrl]: through the printed-URL pass, or withheld
+ * ([MALFORMED_BASE_URL_MESSAGE]) when the base URL fails [isWellFormedBaseUrl], since a parser's
+ * own message about such a URL can quote a slice of a credential no URL scan recognises.
+ */
+@JvmSynthetic
+internal fun printableMessage(baseUrl: String, message: String): String =
+    if (isWellFormedBaseUrl(baseUrl)) redactPrintedUrls(message) else MALFORMED_BASE_URL_MESSAGE
+
+/** A leading `scheme://`. */
+private val URL_SCHEME_PREFIX_PATTERN: Regex = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")

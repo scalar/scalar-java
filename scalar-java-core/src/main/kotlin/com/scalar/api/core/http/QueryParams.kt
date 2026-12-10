@@ -131,6 +131,7 @@ private constructor(
         return other is QueryParams && map == other.map
     }
 
+    // Any other value goes through the printed-URL redaction: it can hold a URL with a credential.
     override fun toString(): String =
-        "QueryParams{map=${map.mapValues { (key, values) -> if (key in REDACTED_PARAMS) values.map { "██" } else values }}}"
+        "QueryParams{map=${map.mapValues { (key, values) -> if (key in REDACTED_PARAMS) values.map { "██" } else values.map(::redactPrintedUrls) }}}"
 }

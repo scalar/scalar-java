@@ -18,6 +18,7 @@ import com.scalar.api.core.BaseSerializer
 import com.scalar.api.core.ExcludeMissing
 import com.scalar.api.core.JsonField
 import com.scalar.api.core.JsonMissing
+import com.scalar.api.core.JsonShape
 import com.scalar.api.core.JsonValue
 import com.scalar.api.core.Params
 import com.scalar.api.core.allMaxBy
@@ -30,7 +31,10 @@ import java.util.Objects
 import java.util.Optional
 import kotlin.jvm.optionals.getOrNull
 
-/** Start a build and deploy. The returned `publishUid` identifies the publish record. */
+/**
+ * Start a build and deploy of the tracked branch, of `commitSha`, or of the archive uploaded as
+ * `uploadUid`. The returned `publishUid` identifies the publish record.
+ */
 class ScalarDocPublishProjectParams
 private constructor(
     private val slug: String?,
@@ -46,6 +50,10 @@ private constructor(
     fun commitSha(): Optional<CommitSha> = body.commitSha()
 
     /**
+     * The config file to build from, relative to the root of the repository or of the archive. For
+     * a repository it defaults to the path saved in the project's settings, otherwise to
+     * `scalar.config.json`.
+     *
      * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
      *   server responded with an unexpected value).
      */
@@ -56,6 +64,18 @@ private constructor(
      *   server responded with an unexpected value).
      */
     fun preview(): Optional<Boolean> = body.preview()
+
+    /**
+     * Build the archive of an upload from `createDocsUpload` instead of the repository. An upload
+     * is published once, and sending the same request again returns the same publish, unless it
+     * failed or was cancelled. To publish again, open a new upload. When Scalar hosts the
+     * repository, a production publish also replaces the content of the tracked branch with the
+     * archive, and a preview leaves the branch alone. Not together with `commitSha`.
+     *
+     * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
+     *   server responded with an unexpected value).
+     */
+    fun uploadUid(): Optional<String> = body.uploadUid()
 
     fun slug(): Optional<String> = Optional.ofNullable(slug)
 
@@ -79,6 +99,13 @@ private constructor(
      * Unlike [preview], this method doesn't throw if the JSON field has an unexpected type.
      */
     fun _preview(): JsonField<Boolean> = body._preview()
+
+    /**
+     * Returns the raw JSON value of [uploadUid].
+     *
+     * Unlike [uploadUid], this method doesn't throw if the JSON field has an unexpected type.
+     */
+    fun _uploadUid(): JsonField<String> = body._uploadUid()
 
     fun _additionalBodyProperties(): Map<String, JsonValue> = body._additionalProperties()
 
@@ -130,6 +157,7 @@ private constructor(
          * - [commitSha]
          * - [configPath]
          * - [preview]
+         * - [uploadUid]
          */
         fun body(body: Body) = apply { this.body = body.toBuilder() }
 
@@ -147,6 +175,11 @@ private constructor(
         /** Alias for calling [commitSha] with `CommitSha.ofString(string)`. */
         fun commitSha(string: String) = apply { body.commitSha(string) }
 
+        /**
+         * The config file to build from, relative to the root of the repository or of the archive.
+         * For a repository it defaults to the path saved in the project's settings, otherwise to
+         * `scalar.config.json`.
+         */
         fun configPath(configPath: String) = apply { body.configPath(configPath) }
 
         /**
@@ -167,6 +200,24 @@ private constructor(
          * method is primarily for setting the field to an undocumented or not yet supported value.
          */
         fun preview(preview: JsonField<Boolean>) = apply { body.preview(preview) }
+
+        /**
+         * Build the archive of an upload from `createDocsUpload` instead of the repository. An
+         * upload is published once, and sending the same request again returns the same publish,
+         * unless it failed or was cancelled. To publish again, open a new upload. When Scalar hosts
+         * the repository, a production publish also replaces the content of the tracked branch with
+         * the archive, and a preview leaves the branch alone. Not together with `commitSha`.
+         */
+        fun uploadUid(uploadUid: String) = apply { body.uploadUid(uploadUid) }
+
+        /**
+         * Sets [Builder.uploadUid] to an arbitrary JSON value.
+         *
+         * You should usually call [Builder.uploadUid] with a well-typed [String] value instead.
+         * This method is primarily for setting the field to an undocumented or not yet supported
+         * value.
+         */
+        fun uploadUid(uploadUid: JsonField<String>) = apply { body.uploadUid(uploadUid) }
 
         fun additionalBodyProperties(additionalBodyProperties: Map<String, JsonValue>) = apply {
             body.additionalProperties(additionalBodyProperties)
@@ -311,13 +362,19 @@ private constructor(
 
     override fun _queryParams(): QueryParams = additionalQueryParams
 
-    @com.fasterxml.jackson.annotation.JsonPropertyOrder("commitSha", "configPath", "preview")
+    @com.fasterxml.jackson.annotation.JsonPropertyOrder(
+        "commitSha",
+        "configPath",
+        "preview",
+        "uploadUid",
+    )
     class Body
     @JsonCreator(mode = JsonCreator.Mode.DISABLED)
     private constructor(
         private val commitSha: JsonField<CommitSha>,
         private val configPath: JsonField<String>,
         private val preview: JsonField<Boolean>,
+        private val uploadUid: JsonField<String>,
         private val additionalProperties: MutableMap<String, JsonValue>,
     ) {
 
@@ -330,7 +387,10 @@ private constructor(
             @ExcludeMissing
             configPath: JsonField<String> = JsonMissing.of(),
             @JsonProperty("preview") @ExcludeMissing preview: JsonField<Boolean> = JsonMissing.of(),
-        ) : this(commitSha, configPath, preview, mutableMapOf())
+            @JsonProperty("uploadUid")
+            @ExcludeMissing
+            uploadUid: JsonField<String> = JsonMissing.of(),
+        ) : this(commitSha, configPath, preview, uploadUid, mutableMapOf())
 
         /**
          * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
@@ -339,6 +399,10 @@ private constructor(
         fun commitSha(): Optional<CommitSha> = commitSha.getOptional("commitSha")
 
         /**
+         * The config file to build from, relative to the root of the repository or of the archive.
+         * For a repository it defaults to the path saved in the project's settings, otherwise to
+         * `scalar.config.json`.
+         *
          * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
          *   server responded with an unexpected value).
          */
@@ -349,6 +413,18 @@ private constructor(
          *   server responded with an unexpected value).
          */
         fun preview(): Optional<Boolean> = preview.getOptional("preview")
+
+        /**
+         * Build the archive of an upload from `createDocsUpload` instead of the repository. An
+         * upload is published once, and sending the same request again returns the same publish,
+         * unless it failed or was cancelled. To publish again, open a new upload. When Scalar hosts
+         * the repository, a production publish also replaces the content of the tracked branch with
+         * the archive, and a preview leaves the branch alone. Not together with `commitSha`.
+         *
+         * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
+         *   server responded with an unexpected value).
+         */
+        fun uploadUid(): Optional<String> = uploadUid.getOptional("uploadUid")
 
         /**
          * Returns the raw JSON value of [commitSha].
@@ -375,6 +451,13 @@ private constructor(
          */
         @JsonProperty("preview") @ExcludeMissing fun _preview(): JsonField<Boolean> = preview
 
+        /**
+         * Returns the raw JSON value of [uploadUid].
+         *
+         * Unlike [uploadUid], this method doesn't throw if the JSON field has an unexpected type.
+         */
+        @JsonProperty("uploadUid") @ExcludeMissing fun _uploadUid(): JsonField<String> = uploadUid
+
         @JsonAnySetter
         private fun putAdditionalProperty(key: String, value: JsonValue) {
             additionalProperties.put(key, value)
@@ -399,6 +482,7 @@ private constructor(
             private var commitSha: JsonField<CommitSha> = JsonMissing.of()
             private var configPath: JsonField<String> = JsonMissing.of()
             private var preview: JsonField<Boolean> = JsonMissing.of()
+            private var uploadUid: JsonField<String> = JsonMissing.of()
             private var additionalProperties: MutableMap<String, JsonValue> = mutableMapOf()
 
             @JvmSynthetic
@@ -406,6 +490,7 @@ private constructor(
                 commitSha = body.commitSha
                 configPath = body.configPath
                 preview = body.preview
+                uploadUid = body.uploadUid
                 additionalProperties = body.additionalProperties.toMutableMap()
             }
 
@@ -423,6 +508,11 @@ private constructor(
             /** Alias for calling [commitSha] with `CommitSha.ofString(string)`. */
             fun commitSha(string: String) = commitSha(CommitSha.ofString(string))
 
+            /**
+             * The config file to build from, relative to the root of the repository or of the
+             * archive. For a repository it defaults to the path saved in the project's settings,
+             * otherwise to `scalar.config.json`.
+             */
             fun configPath(configPath: String) = configPath(JsonField.of(configPath))
 
             /**
@@ -444,6 +534,25 @@ private constructor(
              * supported value.
              */
             fun preview(preview: JsonField<Boolean>) = apply { this.preview = preview }
+
+            /**
+             * Build the archive of an upload from `createDocsUpload` instead of the repository. An
+             * upload is published once, and sending the same request again returns the same
+             * publish, unless it failed or was cancelled. To publish again, open a new upload. When
+             * Scalar hosts the repository, a production publish also replaces the content of the
+             * tracked branch with the archive, and a preview leaves the branch alone. Not together
+             * with `commitSha`.
+             */
+            fun uploadUid(uploadUid: String) = uploadUid(JsonField.of(uploadUid))
+
+            /**
+             * Sets [Builder.uploadUid] to an arbitrary JSON value.
+             *
+             * You should usually call [Builder.uploadUid] with a well-typed [String] value instead.
+             * This method is primarily for setting the field to an undocumented or not yet
+             * supported value.
+             */
+            fun uploadUid(uploadUid: JsonField<String>) = apply { this.uploadUid = uploadUid }
 
             fun additionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
                 this.additionalProperties.clear()
@@ -470,7 +579,7 @@ private constructor(
              * Further updates to this [Builder] will not mutate the returned instance.
              */
             fun build(): Body =
-                Body(commitSha, configPath, preview, additionalProperties.toMutableMap())
+                Body(commitSha, configPath, preview, uploadUid, additionalProperties.toMutableMap())
         }
 
         private var validated: Boolean = false
@@ -492,6 +601,7 @@ private constructor(
             commitSha().ifPresent { it.validate() }
             configPath()
             preview()
+            uploadUid()
             validated = true
         }
 
@@ -513,7 +623,8 @@ private constructor(
         internal fun validity(): Int =
             (commitSha.asKnown().getOrNull()?.validity() ?: 0) +
                 (if (configPath.asKnown().isPresent) 1 else 0) +
-                (if (preview.asKnown().isPresent) 1 else 0)
+                (if (preview.asKnown().isPresent) 1 else 0) +
+                (if (uploadUid.asKnown().isPresent) 1 else 0)
 
         override fun equals(other: Any?): Boolean {
             if (this === other) {
@@ -524,17 +635,18 @@ private constructor(
                 commitSha == other.commitSha &&
                 configPath == other.configPath &&
                 preview == other.preview &&
+                uploadUid == other.uploadUid &&
                 additionalProperties == other.additionalProperties
         }
 
         private val hashCode: Int by lazy {
-            Objects.hash(commitSha, configPath, preview, additionalProperties)
+            Objects.hash(commitSha, configPath, preview, uploadUid, additionalProperties)
         }
 
         override fun hashCode(): Int = hashCode
 
         override fun toString() =
-            "Body{commitSha=$commitSha, configPath=$configPath, preview=$preview, additionalProperties=$additionalProperties}"
+            "Body{commitSha=$commitSha, configPath=$configPath, preview=$preview, uploadUid=$uploadUid, additionalProperties=$additionalProperties}"
     }
 
     @JsonDeserialize(using = CommitSha.Deserializer::class)
@@ -544,7 +656,7 @@ private constructor(
         private val string: String? = null,
         private val string2: String? = null,
         private val _json: JsonValue? = null,
-    ) {
+    ) : JsonShape() {
 
         fun string(): Optional<String> = Optional.ofNullable(string)
 
@@ -598,39 +710,17 @@ private constructor(
                 else -> visitor.unknown(_json)
             }
 
-        private var validated: Boolean = false
+        final override fun validate(): CommitSha = apply {
+            validateOnce {
+                accept(
+                    object : Visitor<Unit> {
+                        override fun visitString(string: String) {}
 
-        /**
-         * Validates that the types of all values in this object match their expected types
-         * recursively.
-         *
-         * This method is _not_ forwards compatible with new types from the API for existing fields.
-         *
-         * @throws ScalarInvalidDataException if any value type in this object doesn't match its
-         *   expected type.
-         */
-        fun validate(): CommitSha = apply {
-            if (validated) {
-                return@apply
+                        override fun visitString2(string2: String) {}
+                    },
+                )
             }
-
-            accept(
-                object : Visitor<Unit> {
-                    override fun visitString(string: String) {}
-
-                    override fun visitString2(string2: String) {}
-                },
-            )
-            validated = true
         }
-
-        fun isValid(): Boolean =
-            try {
-                validate()
-                true
-            } catch (e: ScalarInvalidDataException) {
-                false
-            }
 
         /**
          * Returns a score indicating how many valid values are contained in this object
@@ -650,15 +740,8 @@ private constructor(
                 },
             )
 
-        override fun equals(other: Any?): Boolean {
-            if (this === other) {
-                return true
-            }
-
-            return other is CommitSha && string == other.string && string2 == other.string2
-        }
-
-        override fun hashCode(): Int = Objects.hash(string, string2)
+        @JvmSynthetic
+        internal override fun jsonModelFields(unit: kotlin.Unit) = arrayOf<Any?>(string, string2)
 
         override fun toString(): String =
             when {

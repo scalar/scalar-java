@@ -2,18 +2,16 @@
 
 package com.scalar.api.models.loginportals
 
-import com.fasterxml.jackson.annotation.JsonAnyGetter
-import com.fasterxml.jackson.annotation.JsonAnySetter
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.scalar.api.core.ExcludeMissing
 import com.scalar.api.core.JsonField
 import com.scalar.api.core.JsonMissing
+import com.scalar.api.core.JsonModel
+import com.scalar.api.core.JsonModelBuilder
 import com.scalar.api.core.JsonValue
 import com.scalar.api.core.checkRequired
 import com.scalar.api.errors.ScalarInvalidDataException
-import java.util.Collections
-import java.util.Objects
 
 @com.fasterxml.jackson.annotation.JsonPropertyOrder(
     "buttonBackground",
@@ -42,8 +40,8 @@ private constructor(
     private val mainColor: JsonField<String>,
     private val message: JsonField<String>,
     private val title: JsonField<String>,
-    private val additionalProperties: MutableMap<String, JsonValue>,
-) {
+    additionalProperties: MutableMap<String, JsonValue>,
+) : JsonModel(additionalProperties) {
 
     @JsonCreator
     private constructor(
@@ -233,16 +231,6 @@ private constructor(
      */
     @JsonProperty("title") @ExcludeMissing fun _title(): JsonField<String> = title
 
-    @JsonAnySetter
-    private fun putAdditionalProperty(key: String, value: JsonValue) {
-        additionalProperties.put(key, value)
-    }
-
-    @JsonAnyGetter
-    @ExcludeMissing
-    fun _additionalProperties(): Map<String, JsonValue> =
-        Collections.unmodifiableMap(additionalProperties)
-
     fun toBuilder() = Builder().from(this)
 
     companion object {
@@ -269,7 +257,7 @@ private constructor(
     }
 
     /** A builder for [LoginPortalEmail]. */
-    class Builder internal constructor() {
+    class Builder internal constructor() : JsonModelBuilder<Builder>() {
 
         private var buttonBackground: JsonField<String>? = null
         private var buttonColor: JsonField<String>? = null
@@ -282,7 +270,6 @@ private constructor(
         private var mainColor: JsonField<String>? = null
         private var message: JsonField<String>? = null
         private var title: JsonField<String>? = null
-        private var additionalProperties: MutableMap<String, JsonValue> = mutableMapOf()
 
         @JvmSynthetic
         internal fun from(loginPortalEmail: LoginPortalEmail) = apply {
@@ -424,24 +411,22 @@ private constructor(
          */
         fun title(title: JsonField<String>) = apply { this.title = title }
 
-        fun additionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-            this.additionalProperties.clear()
-            putAllAdditionalProperties(additionalProperties)
-        }
+        final override fun additionalProperties(
+            additionalProperties: Map<String, JsonValue>,
+        ): Builder = super.additionalProperties(additionalProperties)
 
-        fun putAdditionalProperty(key: String, value: JsonValue) = apply {
-            additionalProperties.put(key, value)
-        }
+        final override fun putAdditionalProperty(key: String, value: JsonValue): Builder =
+            super.putAdditionalProperty(key, value)
 
-        fun putAllAdditionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-            this.additionalProperties.putAll(additionalProperties)
-        }
+        final override fun putAllAdditionalProperties(
+            additionalProperties: Map<String, JsonValue>,
+        ): Builder = super.putAllAdditionalProperties(additionalProperties)
 
-        fun removeAdditionalProperty(key: String) = apply { additionalProperties.remove(key) }
+        final override fun removeAdditionalProperty(key: String): Builder =
+            super.removeAdditionalProperty(key)
 
-        fun removeAllAdditionalProperties(keys: Set<String>) = apply {
-            keys.forEach(::removeAdditionalProperty)
-        }
+        final override fun removeAllAdditionalProperties(keys: Set<String>): Builder =
+            super.removeAllAdditionalProperties(keys)
 
         /**
          * Returns an immutable instance of [LoginPortalEmail].
@@ -482,42 +467,21 @@ private constructor(
             )
     }
 
-    private var validated: Boolean = false
-
-    /**
-     * Validates that the types of all values in this object match their expected types recursively.
-     *
-     * This method is _not_ forwards compatible with new types from the API for existing fields.
-     *
-     * @throws ScalarInvalidDataException if any value type in this object doesn't match its
-     *   expected type.
-     */
-    fun validate(): LoginPortalEmail = apply {
-        if (validated) {
-            return@apply
+    final override fun validate(): LoginPortalEmail = apply {
+        validateOnce {
+            buttonBackground()
+            buttonColor()
+            buttonText()
+            cardBackground()
+            cardColor()
+            logo()
+            logoSize()
+            mainBackground()
+            mainColor()
+            message()
+            title()
         }
-
-        buttonBackground()
-        buttonColor()
-        buttonText()
-        cardBackground()
-        cardColor()
-        logo()
-        logoSize()
-        mainBackground()
-        mainColor()
-        message()
-        title()
-        validated = true
     }
-
-    fun isValid(): Boolean =
-        try {
-            validate()
-            true
-        } catch (e: ScalarInvalidDataException) {
-            false
-        }
 
     /**
      * Returns a score indicating how many valid values are contained in this object recursively.
@@ -538,28 +502,9 @@ private constructor(
             (if (message.asKnown().isPresent) 1 else 0) +
             (if (title.asKnown().isPresent) 1 else 0)
 
-    override fun equals(other: Any?): Boolean {
-        if (this === other) {
-            return true
-        }
-
-        return other is LoginPortalEmail &&
-            buttonBackground == other.buttonBackground &&
-            buttonColor == other.buttonColor &&
-            buttonText == other.buttonText &&
-            cardBackground == other.cardBackground &&
-            cardColor == other.cardColor &&
-            logo == other.logo &&
-            logoSize == other.logoSize &&
-            mainBackground == other.mainBackground &&
-            mainColor == other.mainColor &&
-            message == other.message &&
-            title == other.title &&
-            additionalProperties == other.additionalProperties
-    }
-
-    private val hashCode: Int by lazy {
-        Objects.hash(
+    @JvmSynthetic
+    internal override fun jsonModelFields(unit: kotlin.Unit) =
+        arrayOf<Any?>(
             buttonBackground,
             buttonColor,
             buttonText,
@@ -573,9 +518,6 @@ private constructor(
             title,
             additionalProperties,
         )
-    }
-
-    override fun hashCode(): Int = hashCode
 
     override fun toString() =
         "LoginPortalEmail{buttonBackground=$buttonBackground, buttonColor=$buttonColor, buttonText=$buttonText, cardBackground=$cardBackground, cardColor=$cardColor, logo=$logo, logoSize=$logoSize, mainBackground=$mainBackground, mainColor=$mainColor, message=$message, title=$title, additionalProperties=$additionalProperties}"

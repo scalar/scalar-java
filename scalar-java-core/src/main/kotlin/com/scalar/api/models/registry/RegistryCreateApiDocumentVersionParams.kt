@@ -48,6 +48,17 @@ private constructor(
      */
     fun force(): Optional<Boolean> = body.force()
 
+    /**
+     * Make this the current version of the document or, for a tagged version such as `1.0.0-beta`,
+     * of that tag only. Defaults to true; send false to add the version without making it current.
+     * Either way, linked SDKs build a new untagged version, and those builds can become current and
+     * sync to their repositories.
+     *
+     * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
+     *   server responded with an unexpected value).
+     */
+    fun isCurrent(): Optional<Boolean> = body.isCurrent()
+
     fun namespace(): String = namespace
 
     fun slug(): Optional<String> = Optional.ofNullable(slug)
@@ -72,6 +83,13 @@ private constructor(
      * Unlike [force], this method doesn't throw if the JSON field has an unexpected type.
      */
     fun _force(): JsonField<Boolean> = body._force()
+
+    /**
+     * Returns the raw JSON value of [isCurrent].
+     *
+     * Unlike [isCurrent], this method doesn't throw if the JSON field has an unexpected type.
+     */
+    fun _isCurrent(): JsonField<Boolean> = body._isCurrent()
 
     fun _additionalBodyProperties(): Map<String, JsonValue> = body._additionalProperties()
 
@@ -135,6 +153,7 @@ private constructor(
          * - [document]
          * - [version]
          * - [force]
+         * - [isCurrent]
          */
         fun body(body: Body) = apply { this.body = body.toBuilder() }
 
@@ -167,6 +186,23 @@ private constructor(
          * method is primarily for setting the field to an undocumented or not yet supported value.
          */
         fun force(force: JsonField<Boolean>) = apply { body.force(force) }
+
+        /**
+         * Make this the current version of the document or, for a tagged version such as
+         * `1.0.0-beta`, of that tag only. Defaults to true; send false to add the version without
+         * making it current. Either way, linked SDKs build a new untagged version, and those builds
+         * can become current and sync to their repositories.
+         */
+        fun isCurrent(isCurrent: Boolean) = apply { body.isCurrent(isCurrent) }
+
+        /**
+         * Sets [Builder.isCurrent] to an arbitrary JSON value.
+         *
+         * You should usually call [Builder.isCurrent] with a well-typed [Boolean] value instead.
+         * This method is primarily for setting the field to an undocumented or not yet supported
+         * value.
+         */
+        fun isCurrent(isCurrent: JsonField<Boolean>) = apply { body.isCurrent(isCurrent) }
 
         fun additionalBodyProperties(additionalBodyProperties: Map<String, JsonValue>) = apply {
             body.additionalProperties(additionalBodyProperties)
@@ -322,13 +358,14 @@ private constructor(
 
     override fun _queryParams(): QueryParams = additionalQueryParams
 
-    @com.fasterxml.jackson.annotation.JsonPropertyOrder("document", "version", "force")
+    @com.fasterxml.jackson.annotation.JsonPropertyOrder("document", "version", "force", "isCurrent")
     class Body
     @JsonCreator(mode = JsonCreator.Mode.DISABLED)
     private constructor(
         private val document: JsonField<String>,
         private val version: JsonField<String>,
         private val force: JsonField<Boolean>,
+        private val isCurrent: JsonField<Boolean>,
         private val additionalProperties: MutableMap<String, JsonValue>,
     ) {
 
@@ -339,7 +376,10 @@ private constructor(
             document: JsonField<String> = JsonMissing.of(),
             @JsonProperty("version") @ExcludeMissing version: JsonField<String> = JsonMissing.of(),
             @JsonProperty("force") @ExcludeMissing force: JsonField<Boolean> = JsonMissing.of(),
-        ) : this(document, version, force, mutableMapOf())
+            @JsonProperty("isCurrent")
+            @ExcludeMissing
+            isCurrent: JsonField<Boolean> = JsonMissing.of(),
+        ) : this(document, version, force, isCurrent, mutableMapOf())
 
         /**
          * @throws ScalarInvalidDataException if the JSON field has an unexpected type or is
@@ -358,6 +398,17 @@ private constructor(
          *   server responded with an unexpected value).
          */
         fun force(): Optional<Boolean> = force.getOptional("force")
+
+        /**
+         * Make this the current version of the document or, for a tagged version such as
+         * `1.0.0-beta`, of that tag only. Defaults to true; send false to add the version without
+         * making it current. Either way, linked SDKs build a new untagged version, and those builds
+         * can become current and sync to their repositories.
+         *
+         * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
+         *   server responded with an unexpected value).
+         */
+        fun isCurrent(): Optional<Boolean> = isCurrent.getOptional("isCurrent")
 
         /**
          * Returns the raw JSON value of [document].
@@ -379,6 +430,13 @@ private constructor(
          * Unlike [force], this method doesn't throw if the JSON field has an unexpected type.
          */
         @JsonProperty("force") @ExcludeMissing fun _force(): JsonField<Boolean> = force
+
+        /**
+         * Returns the raw JSON value of [isCurrent].
+         *
+         * Unlike [isCurrent], this method doesn't throw if the JSON field has an unexpected type.
+         */
+        @JsonProperty("isCurrent") @ExcludeMissing fun _isCurrent(): JsonField<Boolean> = isCurrent
 
         @JsonAnySetter
         private fun putAdditionalProperty(key: String, value: JsonValue) {
@@ -412,6 +470,7 @@ private constructor(
             private var document: JsonField<String>? = null
             private var version: JsonField<String>? = null
             private var force: JsonField<Boolean> = JsonMissing.of()
+            private var isCurrent: JsonField<Boolean> = JsonMissing.of()
             private var additionalProperties: MutableMap<String, JsonValue> = mutableMapOf()
 
             @JvmSynthetic
@@ -419,6 +478,7 @@ private constructor(
                 document = body.document
                 version = body.version
                 force = body.force
+                isCurrent = body.isCurrent
                 additionalProperties = body.additionalProperties.toMutableMap()
             }
 
@@ -454,6 +514,23 @@ private constructor(
              * supported value.
              */
             fun force(force: JsonField<Boolean>) = apply { this.force = force }
+
+            /**
+             * Make this the current version of the document or, for a tagged version such as
+             * `1.0.0-beta`, of that tag only. Defaults to true; send false to add the version
+             * without making it current. Either way, linked SDKs build a new untagged version, and
+             * those builds can become current and sync to their repositories.
+             */
+            fun isCurrent(isCurrent: Boolean) = isCurrent(JsonField.of(isCurrent))
+
+            /**
+             * Sets [Builder.isCurrent] to an arbitrary JSON value.
+             *
+             * You should usually call [Builder.isCurrent] with a well-typed [Boolean] value
+             * instead. This method is primarily for setting the field to an undocumented or not yet
+             * supported value.
+             */
+            fun isCurrent(isCurrent: JsonField<Boolean>) = apply { this.isCurrent = isCurrent }
 
             fun additionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
                 this.additionalProperties.clear()
@@ -492,6 +569,7 @@ private constructor(
                     checkRequired("document", document),
                     checkRequired("version", version),
                     force,
+                    isCurrent,
                     additionalProperties.toMutableMap(),
                 )
         }
@@ -515,6 +593,7 @@ private constructor(
             document()
             version()
             force()
+            isCurrent()
             validated = true
         }
 
@@ -536,7 +615,8 @@ private constructor(
         internal fun validity(): Int =
             (if (document.asKnown().isPresent) 1 else 0) +
                 (if (version.asKnown().isPresent) 1 else 0) +
-                (if (force.asKnown().isPresent) 1 else 0)
+                (if (force.asKnown().isPresent) 1 else 0) +
+                (if (isCurrent.asKnown().isPresent) 1 else 0)
 
         override fun equals(other: Any?): Boolean {
             if (this === other) {
@@ -547,17 +627,18 @@ private constructor(
                 document == other.document &&
                 version == other.version &&
                 force == other.force &&
+                isCurrent == other.isCurrent &&
                 additionalProperties == other.additionalProperties
         }
 
         private val hashCode: Int by lazy {
-            Objects.hash(document, version, force, additionalProperties)
+            Objects.hash(document, version, force, isCurrent, additionalProperties)
         }
 
         override fun hashCode(): Int = hashCode
 
         override fun toString() =
-            "Body{document=$document, version=$version, force=$force, additionalProperties=$additionalProperties}"
+            "Body{document=$document, version=$version, force=$force, isCurrent=$isCurrent, additionalProperties=$additionalProperties}"
     }
 
     override fun equals(other: Any?): Boolean {

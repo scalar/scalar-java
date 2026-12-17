@@ -23,7 +23,9 @@ import kotlin.jvm.optionals.getOrNull
  * Update SDK metadata, its linked API, or its JSON-string config. Targets using native GitHub
  * delivery need separate repositories; delivery writes each package at the repository root. Sharing
  * a repository across language targets in this SDK and using reserved promote branches are rejected
- * before config saves.
+ * before config saves. A `config` replaces the whole saved one, so send it complete: a language
+ * sent without its `destinations`, `promotion` and `publish` is unlinked from its repository,
+ * promoted automatically and no longer published.
  */
 class SdkUpdateParams
 private constructor(

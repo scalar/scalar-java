@@ -1,5 +1,5 @@
 plugins {
-    id("scalar.kotlin")
+    id("sdk.kotlin")
 }
 
 repositories {

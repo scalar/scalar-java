@@ -49,11 +49,6 @@
     @com.fasterxml.jackson.annotation.JsonCreator <init>(...);
 }
 
-# Each client stamps its own class name into the `User-Agent` header, so the two client
-# implementations keep their names. They can still be shrunk.
--keepnames class com.scalar.api.client.ScalarClientImpl
--keepnames class com.scalar.api.client.ScalarClientAsyncImpl
-
 # `Enum.valueOf` reaches `values()` through reflection, and the OkHttp transport resolves
 # `HttpMethod` by name. Without this ProGuard turns the class into one that is no longer an enum.
 -keepclassmembers enum com.scalar.api.** {

@@ -111,9 +111,17 @@ private constructor(
      *
      * The API may also explicitly instruct the SDK to retry or not retry a request.
      *
-     * Defaults to 2.
+     * Defaults to 2. While this is left unset, an operation the SDK configures its own retry count
+     * for uses that count instead.
      */
     @get:JvmName("maxRetries") val maxRetries: Int,
+    /**
+     * The `maxRetries` the caller set on the builder, or `null` when they left it at the default.
+     *
+     * Kept apart from [maxRetries] because an operation's own configured retry count sits between
+     * the two: it gives way to a count the caller chose, but replaces the client's default.
+     */
+    private val explicitMaxRetries: Int?,
     /**
      * The level at which to log request and response information.
      *
@@ -142,6 +150,9 @@ private constructor(
     fun bearerAuth(): Optional<String> = Optional.ofNullable(bearerAuth)
 
     fun oAuth2(): Optional<String> = Optional.ofNullable(oAuth2)
+
+    /** The `maxRetries` the caller set on the builder, or `null`; see [RequestOptions.from]. */
+    @JvmSynthetic internal fun explicitMaxRetries(): Int? = explicitMaxRetries
 
     fun toBuilder() = Builder().from(this)
 
@@ -181,7 +192,8 @@ private constructor(
         private var queryParams: QueryParams.Builder = QueryParams.builder()
         private var responseValidation: Boolean = false
         private var timeout: Timeout = Timeout.default()
-        private var maxRetries: Int = 2
+        // `null` until the caller sets one, so `build()` can tell their choice from the default.
+        private var maxRetries: Int? = null
         private var logLevel: LogLevel = LogLevel.fromEnv()
         private var bearerAuth: String? = null
         private var oAuth2: String? = null
@@ -199,7 +211,7 @@ private constructor(
             queryParams = clientOptions.queryParams.toBuilder()
             responseValidation = clientOptions.responseValidation
             timeout = clientOptions.timeout
-            maxRetries = clientOptions.maxRetries
+            maxRetries = clientOptions.explicitMaxRetries
             logLevel = clientOptions.logLevel
             bearerAuth = clientOptions.bearerAuth
             oAuth2 = clientOptions.oAuth2
@@ -325,7 +337,8 @@ private constructor(
          *
          * The API may also explicitly instruct the SDK to retry or not retry a request.
          *
-         * Defaults to 2.
+         * Defaults to 2. While this is left unset, an operation the SDK configures its own retry
+         * count for uses that count instead.
          */
         fun maxRetries(maxRetries: Int) = apply { this.maxRetries = maxRetries }
 
@@ -477,6 +490,7 @@ private constructor(
          * @throws IllegalStateException if any required field is unset.
          */
         fun build(): ClientOptions {
+            val maxRetries = this.maxRetries ?: 2
             val httpClient = checkRequired("httpClient", httpClient)
             val streamHandlerExecutor =
                 streamHandlerExecutor
@@ -559,6 +573,7 @@ private constructor(
                 responseValidation,
                 timeout,
                 maxRetries,
+                this.maxRetries,
                 logLevel,
                 bearerAuth,
                 oAuth2,

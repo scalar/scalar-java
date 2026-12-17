@@ -12,7 +12,7 @@ Generated Java client for Scalar API, published as `com.scalar.api`. Use the gen
 Add the dependency to your Gradle build:
 
 ```kotlin
-implementation("com.scalar.api:scalar-java:0.4.0") // x-release-please-version
+implementation("com.scalar.api:scalar-java:0.5.0") // x-release-please-version
 ```
 
 Or declare it in your Maven `pom.xml`:
@@ -21,7 +21,7 @@ Or declare it in your Maven `pom.xml`:
 <dependency>
   <groupId>com.scalar.api</groupId>
   <artifactId>scalar-java</artifactId>
-  <version>0.4.0</version> <!-- x-release-please-version -->
+  <version>0.5.0</version> <!-- x-release-please-version -->
 </dependency>
 ```
 
@@ -42,10 +42,10 @@ ScalarClient client = ScalarOkHttpClient.builder()
     .build();
 ```
 
-Provide credentials using the options below. Environment variables are read automatically when the target runtime supports them:
+Pass credentials to the client builder's setters, or call `fromEnv()` to read them from JVM system properties and environment variables. `builder()` reads no credential from either.
 
-- `bearerAuth` (env: `BEARER_AUTH`) — Credential for the BearerAuth client option.
-- `oAuth2` (env: `SCALAR_OAUTH_TOKEN`) — Authorization code with PKCE (S256), for apps acting on behalf of a Scalar user. Each scope implies the weaker ones.
+- `bearerAuth` — Credential for the BearerAuth client option. `fromEnv()` reads the `scalar.bearerAuth` system property, else the `BEARER_AUTH` environment variable.
+- `oAuth2` — Authorization code with PKCE (S256), for apps acting on behalf of a Scalar user. Each scope implies the weaker ones. `fromEnv()` reads the `scalar.oauthToken` system property, else the `SCALAR_OAUTH_TOKEN` environment variable.
 
 ## Calling operations
 

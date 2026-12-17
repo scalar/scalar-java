@@ -243,7 +243,10 @@ interface ScalarDocServiceAsync {
     ): CompletableFuture<ScalarDocListProjectDomainStatusResponse> =
         listProjectDomainStatus(slug, ScalarDocListProjectDomainStatusParams.none(), requestOptions)
 
-    /** List every docs project on the team. */
+    /**
+     * List the docs projects on the team, a page of 50 at a time unless `limit` says otherwise:
+     * send the `nextCursor` of a page as `cursor` to get the next one.
+     */
     fun listProjects(): CompletableFuture<ScalarDocListProjectsResponse> =
         listProjects(ScalarDocListProjectsParams.none())
 
@@ -303,7 +306,10 @@ interface ScalarDocServiceAsync {
     ): CompletableFuture<ScalarDocPublishGuideResponse> =
         publishGuide(slug, ScalarDocPublishGuideParams.none(), requestOptions)
 
-    /** Start a build and deploy. The returned `publishUid` identifies the publish record. */
+    /**
+     * Start a build and deploy of the tracked branch, of `commitSha`, or of the archive uploaded as
+     * `uploadUid`. The returned `publishUid` identifies the publish record.
+     */
     fun publishProject(slug: String): CompletableFuture<ScalarDocPublishProjectResponse> =
         publishProject(slug, ScalarDocPublishProjectParams.none())
 

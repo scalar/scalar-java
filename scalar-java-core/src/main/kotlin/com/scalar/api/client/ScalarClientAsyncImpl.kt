@@ -37,7 +37,7 @@ class ScalarClientAsyncImpl(private val clientOptions: ClientOptions) : ScalarCl
         else
             clientOptions
                 .toBuilder()
-                .putHeader("User-Agent", "${javaClass.simpleName}/Java ${getPackageVersion()}")
+                .putHeader("User-Agent", "ScalarAsync/Java ${getPackageVersion()}")
                 .build()
 
     // Pass the original clientOptions so that this client sets its own User-Agent.

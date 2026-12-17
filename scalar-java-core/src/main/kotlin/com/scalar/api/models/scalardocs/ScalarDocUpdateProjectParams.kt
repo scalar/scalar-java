@@ -18,6 +18,7 @@ import com.scalar.api.core.BaseSerializer
 import com.scalar.api.core.ExcludeMissing
 import com.scalar.api.core.JsonField
 import com.scalar.api.core.JsonMissing
+import com.scalar.api.core.JsonShape
 import com.scalar.api.core.JsonValue
 import com.scalar.api.core.Params
 import com.scalar.api.core.allMaxBy
@@ -869,7 +870,7 @@ private constructor(
         private val nanoid: String? = null,
         private val string: String? = null,
         private val _json: JsonValue? = null,
-    ) {
+    ) : JsonShape() {
 
         fun nanoid(): Optional<String> = Optional.ofNullable(nanoid)
 
@@ -923,39 +924,17 @@ private constructor(
                 else -> visitor.unknown(_json)
             }
 
-        private var validated: Boolean = false
+        final override fun validate(): LoginPortalUid = apply {
+            validateOnce {
+                accept(
+                    object : Visitor<Unit> {
+                        override fun visitNanoid(nanoid: String) {}
 
-        /**
-         * Validates that the types of all values in this object match their expected types
-         * recursively.
-         *
-         * This method is _not_ forwards compatible with new types from the API for existing fields.
-         *
-         * @throws ScalarInvalidDataException if any value type in this object doesn't match its
-         *   expected type.
-         */
-        fun validate(): LoginPortalUid = apply {
-            if (validated) {
-                return@apply
+                        override fun visitString(string: String) {}
+                    },
+                )
             }
-
-            accept(
-                object : Visitor<Unit> {
-                    override fun visitNanoid(nanoid: String) {}
-
-                    override fun visitString(string: String) {}
-                },
-            )
-            validated = true
         }
-
-        fun isValid(): Boolean =
-            try {
-                validate()
-                true
-            } catch (e: ScalarInvalidDataException) {
-                false
-            }
 
         /**
          * Returns a score indicating how many valid values are contained in this object
@@ -975,15 +954,8 @@ private constructor(
                 },
             )
 
-        override fun equals(other: Any?): Boolean {
-            if (this === other) {
-                return true
-            }
-
-            return other is LoginPortalUid && nanoid == other.nanoid && string == other.string
-        }
-
-        override fun hashCode(): Int = Objects.hash(nanoid, string)
+        @JvmSynthetic
+        internal override fun jsonModelFields(unit: kotlin.Unit) = arrayOf<Any?>(nanoid, string)
 
         override fun toString(): String =
             when {

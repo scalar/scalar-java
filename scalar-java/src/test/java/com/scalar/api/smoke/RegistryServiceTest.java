@@ -270,6 +270,7 @@ final class RegistryServiceTest {
                       "{\"openapi\":\"3.1.0\",\"info\":{\"title\":\"Acme"
                           + " API\",\"version\":\"1.2.0\"},\"paths\":{}}")
                   .force(false)
+                  .isCurrent(true)
                   .build();
           var registry = client.registry().createApiDocumentVersion(params);
         });

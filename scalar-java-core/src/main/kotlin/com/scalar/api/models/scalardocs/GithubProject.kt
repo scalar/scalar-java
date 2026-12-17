@@ -2,18 +2,16 @@
 
 package com.scalar.api.models.scalardocs
 
-import com.fasterxml.jackson.annotation.JsonAnyGetter
-import com.fasterxml.jackson.annotation.JsonAnySetter
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.scalar.api.core.ExcludeMissing
 import com.scalar.api.core.JsonField
 import com.scalar.api.core.JsonMissing
+import com.scalar.api.core.JsonModel
+import com.scalar.api.core.JsonModelBuilder
 import com.scalar.api.core.JsonValue
 import com.scalar.api.core.checkRequired
 import com.scalar.api.errors.ScalarInvalidDataException
-import java.util.Collections
-import java.util.Objects
 import java.util.Optional
 import kotlin.jvm.optionals.getOrNull
 
@@ -36,7 +34,9 @@ import kotlin.jvm.optionals.getOrNull
     "uid",
     "updatedAt",
     "userInfoHookUrl",
+    "privacyRevision",
     "repository",
+    "signInExpirySeconds",
     "typesenseId",
     "userInfoHookSecretUid",
 )
@@ -61,11 +61,13 @@ private constructor(
     private val uid: JsonField<String>,
     private val updatedAt: JsonField<Long>,
     private val userInfoHookUrl: JsonField<String>,
+    private val privacyRevision: JsonField<String>,
     private val repository: JsonField<GithubProjectRepository>,
+    private val signInExpirySeconds: JsonField<Long>,
     private val typesenseId: JsonField<Double>,
     private val userInfoHookSecretUid: JsonField<String>,
-    private val additionalProperties: MutableMap<String, JsonValue>,
-) {
+    additionalProperties: MutableMap<String, JsonValue>,
+) : JsonModel(additionalProperties) {
 
     @JsonCreator
     private constructor(
@@ -109,9 +111,15 @@ private constructor(
         @JsonProperty("userInfoHookUrl")
         @ExcludeMissing
         userInfoHookUrl: JsonField<String> = JsonMissing.of(),
+        @JsonProperty("privacyRevision")
+        @ExcludeMissing
+        privacyRevision: JsonField<String> = JsonMissing.of(),
         @JsonProperty("repository")
         @ExcludeMissing
         repository: JsonField<GithubProjectRepository> = JsonMissing.of(),
+        @JsonProperty("signInExpirySeconds")
+        @ExcludeMissing
+        signInExpirySeconds: JsonField<Long> = JsonMissing.of(),
         @JsonProperty("typesenseId")
         @ExcludeMissing
         typesenseId: JsonField<Double> = JsonMissing.of(),
@@ -137,7 +145,9 @@ private constructor(
         uid,
         updatedAt,
         userInfoHookUrl,
+        privacyRevision,
         repository,
+        signInExpirySeconds,
         typesenseId,
         userInfoHookSecretUid,
         mutableMapOf(),
@@ -258,7 +268,20 @@ private constructor(
      * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
      *   server responded with an unexpected value).
      */
+    fun privacyRevision(): Optional<String> = privacyRevision.getOptional("privacyRevision")
+
+    /**
+     * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
+     *   server responded with an unexpected value).
+     */
     fun repository(): Optional<GithubProjectRepository> = repository.getOptional("repository")
+
+    /**
+     * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
+     *   server responded with an unexpected value).
+     */
+    fun signInExpirySeconds(): Optional<Long> =
+        signInExpirySeconds.getOptional("signInExpirySeconds")
 
     /**
      * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
@@ -419,6 +442,15 @@ private constructor(
     fun _userInfoHookUrl(): JsonField<String> = userInfoHookUrl
 
     /**
+     * Returns the raw JSON value of [privacyRevision].
+     *
+     * Unlike [privacyRevision], this method doesn't throw if the JSON field has an unexpected type.
+     */
+    @JsonProperty("privacyRevision")
+    @ExcludeMissing
+    fun _privacyRevision(): JsonField<String> = privacyRevision
+
+    /**
      * Returns the raw JSON value of [repository].
      *
      * Unlike [repository], this method doesn't throw if the JSON field has an unexpected type.
@@ -426,6 +458,16 @@ private constructor(
     @JsonProperty("repository")
     @ExcludeMissing
     fun _repository(): JsonField<GithubProjectRepository> = repository
+
+    /**
+     * Returns the raw JSON value of [signInExpirySeconds].
+     *
+     * Unlike [signInExpirySeconds], this method doesn't throw if the JSON field has an unexpected
+     * type.
+     */
+    @JsonProperty("signInExpirySeconds")
+    @ExcludeMissing
+    fun _signInExpirySeconds(): JsonField<Long> = signInExpirySeconds
 
     /**
      * Returns the raw JSON value of [typesenseId].
@@ -443,16 +485,6 @@ private constructor(
     @JsonProperty("userInfoHookSecretUid")
     @ExcludeMissing
     fun _userInfoHookSecretUid(): JsonField<String> = userInfoHookSecretUid
-
-    @JsonAnySetter
-    private fun putAdditionalProperty(key: String, value: JsonValue) {
-        additionalProperties.put(key, value)
-    }
-
-    @JsonAnyGetter
-    @ExcludeMissing
-    fun _additionalProperties(): Map<String, JsonValue> =
-        Collections.unmodifiableMap(additionalProperties)
 
     fun toBuilder() = Builder().from(this)
 
@@ -487,7 +519,7 @@ private constructor(
     }
 
     /** A builder for [GithubProject]. */
-    class Builder internal constructor() {
+    class Builder internal constructor() : JsonModelBuilder<Builder>() {
 
         private var accessGroups: JsonValue? = null
         private var activeDeployment: JsonField<ActiveDeployment>? = null
@@ -507,10 +539,11 @@ private constructor(
         private var uid: JsonField<String>? = null
         private var updatedAt: JsonField<Long>? = null
         private var userInfoHookUrl: JsonField<String>? = null
+        private var privacyRevision: JsonField<String> = JsonMissing.of()
         private var repository: JsonField<GithubProjectRepository> = JsonMissing.of()
+        private var signInExpirySeconds: JsonField<Long> = JsonMissing.of()
         private var typesenseId: JsonField<Double> = JsonMissing.of()
         private var userInfoHookSecretUid: JsonField<String> = JsonMissing.of()
-        private var additionalProperties: MutableMap<String, JsonValue> = mutableMapOf()
 
         @JvmSynthetic
         internal fun from(githubProject: GithubProject) = apply {
@@ -532,7 +565,9 @@ private constructor(
             uid = githubProject.uid
             updatedAt = githubProject.updatedAt
             userInfoHookUrl = githubProject.userInfoHookUrl
+            privacyRevision = githubProject.privacyRevision
             repository = githubProject.repository
+            signInExpirySeconds = githubProject.signInExpirySeconds
             typesenseId = githubProject.typesenseId
             userInfoHookSecretUid = githubProject.userInfoHookSecretUid
             additionalProperties = githubProject.additionalProperties.toMutableMap()
@@ -767,6 +802,20 @@ private constructor(
             this.userInfoHookUrl = userInfoHookUrl
         }
 
+        fun privacyRevision(privacyRevision: String) =
+            privacyRevision(JsonField.of(privacyRevision))
+
+        /**
+         * Sets [Builder.privacyRevision] to an arbitrary JSON value.
+         *
+         * You should usually call [Builder.privacyRevision] with a well-typed [String] value
+         * instead. This method is primarily for setting the field to an undocumented or not yet
+         * supported value.
+         */
+        fun privacyRevision(privacyRevision: JsonField<String>) = apply {
+            this.privacyRevision = privacyRevision
+        }
+
         fun repository(repository: GithubProjectRepository?) =
             repository(JsonField.ofNullable(repository))
 
@@ -783,6 +832,34 @@ private constructor(
          */
         fun repository(repository: JsonField<GithubProjectRepository>) = apply {
             this.repository = repository
+        }
+
+        fun signInExpirySeconds(signInExpirySeconds: Long?) =
+            signInExpirySeconds(JsonField.ofNullable(signInExpirySeconds))
+
+        /**
+         * Alias for [Builder.signInExpirySeconds].
+         *
+         * This unboxed primitive overload exists for backwards compatibility.
+         */
+        fun signInExpirySeconds(signInExpirySeconds: Long) =
+            signInExpirySeconds(signInExpirySeconds as Long?)
+
+        /**
+         * Alias for calling [Builder.signInExpirySeconds] with `signInExpirySeconds.orElse(null)`.
+         */
+        fun signInExpirySeconds(signInExpirySeconds: Optional<Long>) =
+            signInExpirySeconds(signInExpirySeconds.getOrNull())
+
+        /**
+         * Sets [Builder.signInExpirySeconds] to an arbitrary JSON value.
+         *
+         * You should usually call [Builder.signInExpirySeconds] with a well-typed [Long] value
+         * instead. This method is primarily for setting the field to an undocumented or not yet
+         * supported value.
+         */
+        fun signInExpirySeconds(signInExpirySeconds: JsonField<Long>) = apply {
+            this.signInExpirySeconds = signInExpirySeconds
         }
 
         fun typesenseId(typesenseId: Double) = typesenseId(JsonField.of(typesenseId))
@@ -817,24 +894,22 @@ private constructor(
             this.userInfoHookSecretUid = userInfoHookSecretUid
         }
 
-        fun additionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-            this.additionalProperties.clear()
-            putAllAdditionalProperties(additionalProperties)
-        }
+        final override fun additionalProperties(
+            additionalProperties: Map<String, JsonValue>,
+        ): Builder = super.additionalProperties(additionalProperties)
 
-        fun putAdditionalProperty(key: String, value: JsonValue) = apply {
-            additionalProperties.put(key, value)
-        }
+        final override fun putAdditionalProperty(key: String, value: JsonValue): Builder =
+            super.putAdditionalProperty(key, value)
 
-        fun putAllAdditionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-            this.additionalProperties.putAll(additionalProperties)
-        }
+        final override fun putAllAdditionalProperties(
+            additionalProperties: Map<String, JsonValue>,
+        ): Builder = super.putAllAdditionalProperties(additionalProperties)
 
-        fun removeAdditionalProperty(key: String) = apply { additionalProperties.remove(key) }
+        final override fun removeAdditionalProperty(key: String): Builder =
+            super.removeAdditionalProperty(key)
 
-        fun removeAllAdditionalProperties(keys: Set<String>) = apply {
-            keys.forEach(::removeAdditionalProperty)
-        }
+        final override fun removeAllAdditionalProperties(keys: Set<String>): Builder =
+            super.removeAllAdditionalProperties(keys)
 
         /**
          * Returns an immutable instance of [GithubProject].
@@ -885,58 +960,41 @@ private constructor(
                 checkRequired("uid", uid),
                 checkRequired("updatedAt", updatedAt),
                 checkRequired("userInfoHookUrl", userInfoHookUrl),
+                privacyRevision,
                 repository,
+                signInExpirySeconds,
                 typesenseId,
                 userInfoHookSecretUid,
                 additionalProperties.toMutableMap(),
             )
     }
 
-    private var validated: Boolean = false
-
-    /**
-     * Validates that the types of all values in this object match their expected types recursively.
-     *
-     * This method is _not_ forwards compatible with new types from the API for existing fields.
-     *
-     * @throws ScalarInvalidDataException if any value type in this object doesn't match its
-     *   expected type.
-     */
-    fun validate(): GithubProject = apply {
-        if (validated) {
-            return@apply
+    final override fun validate(): GithubProject = apply {
+        validateOnce {
+            activeDeployment().ifPresent { it.validate() }
+            activeThemeId()
+            agentEnabled()
+            analyticsEnabled()
+            chatInsightsEnabled()
+            createdAt()
+            isPrivate()
+            lastPublished()
+            lastPublishedUid()
+            loginPortalUid()
+            name()
+            publishMessage()
+            publishStatus()
+            slug()
+            uid()
+            updatedAt()
+            userInfoHookUrl()
+            privacyRevision()
+            repository().ifPresent { it.validate() }
+            signInExpirySeconds()
+            typesenseId()
+            userInfoHookSecretUid()
         }
-
-        activeDeployment().ifPresent { it.validate() }
-        activeThemeId()
-        agentEnabled()
-        analyticsEnabled()
-        chatInsightsEnabled()
-        createdAt()
-        isPrivate()
-        lastPublished()
-        lastPublishedUid()
-        loginPortalUid()
-        name()
-        publishMessage()
-        publishStatus()
-        slug()
-        uid()
-        updatedAt()
-        userInfoHookUrl()
-        repository().ifPresent { it.validate() }
-        typesenseId()
-        userInfoHookSecretUid()
-        validated = true
     }
-
-    fun isValid(): Boolean =
-        try {
-            validate()
-            true
-        } catch (e: ScalarInvalidDataException) {
-            false
-        }
 
     /**
      * Returns a score indicating how many valid values are contained in this object recursively.
@@ -962,42 +1020,15 @@ private constructor(
             (if (uid.asKnown().isPresent) 1 else 0) +
             (if (updatedAt.asKnown().isPresent) 1 else 0) +
             (if (userInfoHookUrl.asKnown().isPresent) 1 else 0) +
+            (if (privacyRevision.asKnown().isPresent) 1 else 0) +
             (repository.asKnown().getOrNull()?.validity() ?: 0) +
+            (if (signInExpirySeconds.asKnown().isPresent) 1 else 0) +
             (if (typesenseId.asKnown().isPresent) 1 else 0) +
             (if (userInfoHookSecretUid.asKnown().isPresent) 1 else 0)
 
-    override fun equals(other: Any?): Boolean {
-        if (this === other) {
-            return true
-        }
-
-        return other is GithubProject &&
-            accessGroups == other.accessGroups &&
-            activeDeployment == other.activeDeployment &&
-            activeThemeId == other.activeThemeId &&
-            agentEnabled == other.agentEnabled &&
-            analyticsEnabled == other.analyticsEnabled &&
-            chatInsightsEnabled == other.chatInsightsEnabled &&
-            createdAt == other.createdAt &&
-            isPrivate == other.isPrivate &&
-            lastPublished == other.lastPublished &&
-            lastPublishedUid == other.lastPublishedUid &&
-            loginPortalUid == other.loginPortalUid &&
-            name == other.name &&
-            publishMessage == other.publishMessage &&
-            publishStatus == other.publishStatus &&
-            slug == other.slug &&
-            uid == other.uid &&
-            updatedAt == other.updatedAt &&
-            userInfoHookUrl == other.userInfoHookUrl &&
-            repository == other.repository &&
-            typesenseId == other.typesenseId &&
-            userInfoHookSecretUid == other.userInfoHookSecretUid &&
-            additionalProperties == other.additionalProperties
-    }
-
-    private val hashCode: Int by lazy {
-        Objects.hash(
+    @JvmSynthetic
+    internal override fun jsonModelFields(unit: kotlin.Unit) =
+        arrayOf<Any?>(
             accessGroups,
             activeDeployment,
             activeThemeId,
@@ -1016,15 +1047,14 @@ private constructor(
             uid,
             updatedAt,
             userInfoHookUrl,
+            privacyRevision,
             repository,
+            signInExpirySeconds,
             typesenseId,
             userInfoHookSecretUid,
             additionalProperties,
         )
-    }
-
-    override fun hashCode(): Int = hashCode
 
     override fun toString() =
-        "GithubProject{accessGroups=$accessGroups, activeDeployment=$activeDeployment, activeThemeId=$activeThemeId, agentEnabled=$agentEnabled, analyticsEnabled=$analyticsEnabled, chatInsightsEnabled=$chatInsightsEnabled, createdAt=$createdAt, isPrivate=$isPrivate, lastPublished=$lastPublished, lastPublishedUid=$lastPublishedUid, loginPortalUid=$loginPortalUid, name=$name, publishMessage=$publishMessage, publishStatus=$publishStatus, slug=$slug, uid=$uid, updatedAt=$updatedAt, userInfoHookUrl=$userInfoHookUrl, repository=$repository, typesenseId=$typesenseId, userInfoHookSecretUid=$userInfoHookSecretUid, additionalProperties=$additionalProperties}"
+        "GithubProject{accessGroups=$accessGroups, activeDeployment=$activeDeployment, activeThemeId=$activeThemeId, agentEnabled=$agentEnabled, analyticsEnabled=$analyticsEnabled, chatInsightsEnabled=$chatInsightsEnabled, createdAt=$createdAt, isPrivate=$isPrivate, lastPublished=$lastPublished, lastPublishedUid=$lastPublishedUid, loginPortalUid=$loginPortalUid, name=$name, publishMessage=$publishMessage, publishStatus=$publishStatus, slug=$slug, uid=$uid, updatedAt=$updatedAt, userInfoHookUrl=$userInfoHookUrl, privacyRevision=$privacyRevision, repository=$repository, signInExpirySeconds=$signInExpirySeconds, typesenseId=$typesenseId, userInfoHookSecretUid=$userInfoHookSecretUid, additionalProperties=$additionalProperties}"
 }

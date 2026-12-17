@@ -7,7 +7,10 @@ import com.scalar.api.core.http.Headers
 import com.scalar.api.core.http.QueryParams
 import java.util.Objects
 
-/** Get the authenticated user, including their available teams and theme. */
+/**
+ * Get the authenticated user, including their available teams and theme, and the team and role this
+ * token acts with.
+ */
 class AuthenticationListCurrentUserParams
 private constructor(
     private val additionalHeaders: Headers,

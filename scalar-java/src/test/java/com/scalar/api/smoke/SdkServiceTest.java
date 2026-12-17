@@ -38,7 +38,13 @@ final class SdkServiceTest {
         "list",
         "/v1/sdks",
         client -> {
-          SdkListParams params = SdkListParams.builder().limit(20L).build();
+          SdkListParams params =
+              SdkListParams.builder()
+                  .cursor("UakgbKJ5m9gl0JDMbcJqL")
+                  .namespace("acme")
+                  .slug("acme-api")
+                  .limit(20L)
+                  .build();
           var sdk = client.sdks().list(params);
         });
   }
@@ -167,6 +173,7 @@ final class SdkServiceTest {
                   .version("1.2.0")
                   .customCodeRef("scalar-next")
                   .languages(java.util.Arrays.asList(SdkBuildParams.Language.TYPESCRIPT))
+                  .config("{\"targets\":{\"typescript\":{\"packageName\":\"@acme/sdk\"}}}")
                   .build();
           var sdk = client.sdks().build(params);
         });

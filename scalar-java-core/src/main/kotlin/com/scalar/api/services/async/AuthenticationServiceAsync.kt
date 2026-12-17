@@ -39,7 +39,10 @@ interface AuthenticationServiceAsync {
         requestOptions: RequestOptions = RequestOptions.none(),
     ): CompletableFuture<AuthenticationExchangePersonalTokenResponse>
 
-    /** Get the authenticated user, including their available teams and theme. */
+    /**
+     * Get the authenticated user, including their available teams and theme, and the team and role
+     * this token acts with.
+     */
     fun listCurrentUser(): CompletableFuture<User> =
         listCurrentUser(AuthenticationListCurrentUserParams.none())
 

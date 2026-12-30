@@ -2,21 +2,19 @@
 
 package com.scalar.api.models.scalardocs
 
-import com.fasterxml.jackson.annotation.JsonAnyGetter
-import com.fasterxml.jackson.annotation.JsonAnySetter
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.scalar.api.core.Enum
 import com.scalar.api.core.ExcludeMissing
 import com.scalar.api.core.JsonField
 import com.scalar.api.core.JsonMissing
+import com.scalar.api.core.JsonModel
+import com.scalar.api.core.JsonModelBuilder
 import com.scalar.api.core.JsonValue
 import com.scalar.api.core.checkKnown
 import com.scalar.api.core.checkRequired
 import com.scalar.api.core.toImmutable
 import com.scalar.api.errors.ScalarInvalidDataException
-import java.util.Collections
-import java.util.Objects
 import java.util.Optional
 import kotlin.jvm.optionals.getOrNull
 
@@ -28,8 +26,8 @@ private constructor(
     private val expected: JsonField<Expected>,
     private val found: JsonField<List<String>>,
     private val status: JsonField<Status>,
-    private val additionalProperties: MutableMap<String, JsonValue>,
-) {
+    additionalProperties: MutableMap<String, JsonValue>,
+) : JsonModel(additionalProperties) {
 
     @JsonCreator
     private constructor(
@@ -91,16 +89,6 @@ private constructor(
      */
     @JsonProperty("status") @ExcludeMissing fun _status(): JsonField<Status> = status
 
-    @JsonAnySetter
-    private fun putAdditionalProperty(key: String, value: JsonValue) {
-        additionalProperties.put(key, value)
-    }
-
-    @JsonAnyGetter
-    @ExcludeMissing
-    fun _additionalProperties(): Map<String, JsonValue> =
-        Collections.unmodifiableMap(additionalProperties)
-
     fun toBuilder() = Builder().from(this)
 
     companion object {
@@ -121,13 +109,12 @@ private constructor(
     }
 
     /** A builder for [ScalarDocListProjectDomainStatusResponse]. */
-    class Builder internal constructor() {
+    class Builder internal constructor() : JsonModelBuilder<Builder>() {
 
         private var domain: JsonField<String>? = null
         private var expected: JsonField<Expected>? = null
         private var found: JsonField<MutableList<String>>? = null
         private var status: JsonField<Status>? = null
-        private var additionalProperties: MutableMap<String, JsonValue> = mutableMapOf()
 
         @JvmSynthetic
         internal fun from(
@@ -203,24 +190,22 @@ private constructor(
          */
         fun status(status: JsonField<Status>) = apply { this.status = status }
 
-        fun additionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-            this.additionalProperties.clear()
-            putAllAdditionalProperties(additionalProperties)
-        }
+        final override fun additionalProperties(
+            additionalProperties: Map<String, JsonValue>,
+        ): Builder = super.additionalProperties(additionalProperties)
 
-        fun putAdditionalProperty(key: String, value: JsonValue) = apply {
-            additionalProperties.put(key, value)
-        }
+        final override fun putAdditionalProperty(key: String, value: JsonValue): Builder =
+            super.putAdditionalProperty(key, value)
 
-        fun putAllAdditionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-            this.additionalProperties.putAll(additionalProperties)
-        }
+        final override fun putAllAdditionalProperties(
+            additionalProperties: Map<String, JsonValue>,
+        ): Builder = super.putAllAdditionalProperties(additionalProperties)
 
-        fun removeAdditionalProperty(key: String) = apply { additionalProperties.remove(key) }
+        final override fun removeAdditionalProperty(key: String): Builder =
+            super.removeAdditionalProperty(key)
 
-        fun removeAllAdditionalProperties(keys: Set<String>) = apply {
-            keys.forEach(::removeAdditionalProperty)
-        }
+        final override fun removeAllAdditionalProperties(keys: Set<String>): Builder =
+            super.removeAllAdditionalProperties(keys)
 
         /**
          * Returns an immutable instance of [ScalarDocListProjectDomainStatusResponse].
@@ -247,35 +232,14 @@ private constructor(
             )
     }
 
-    private var validated: Boolean = false
-
-    /**
-     * Validates that the types of all values in this object match their expected types recursively.
-     *
-     * This method is _not_ forwards compatible with new types from the API for existing fields.
-     *
-     * @throws ScalarInvalidDataException if any value type in this object doesn't match its
-     *   expected type.
-     */
-    fun validate(): ScalarDocListProjectDomainStatusResponse = apply {
-        if (validated) {
-            return@apply
+    final override fun validate(): ScalarDocListProjectDomainStatusResponse = apply {
+        validateOnce {
+            domain()
+            expected().ifPresent { it.validate() }
+            found()
+            status().validate()
         }
-
-        domain()
-        expected().ifPresent { it.validate() }
-        found()
-        status().validate()
-        validated = true
     }
-
-    fun isValid(): Boolean =
-        try {
-            validate()
-            true
-        } catch (e: ScalarInvalidDataException) {
-            false
-        }
 
     /**
      * Returns a score indicating how many valid values are contained in this object recursively.
@@ -435,8 +399,8 @@ private constructor(
     private constructor(
         private val target: JsonField<String>,
         private val type: JsonValue,
-        private val additionalProperties: MutableMap<String, JsonValue>,
-    ) {
+        additionalProperties: MutableMap<String, JsonValue>,
+    ) : JsonModel(additionalProperties) {
 
         @JsonCreator
         private constructor(
@@ -468,16 +432,6 @@ private constructor(
          */
         @JsonProperty("target") @ExcludeMissing fun _target(): JsonField<String> = target
 
-        @JsonAnySetter
-        private fun putAdditionalProperty(key: String, value: JsonValue) {
-            additionalProperties.put(key, value)
-        }
-
-        @JsonAnyGetter
-        @ExcludeMissing
-        fun _additionalProperties(): Map<String, JsonValue> =
-            Collections.unmodifiableMap(additionalProperties)
-
         fun toBuilder() = Builder().from(this)
 
         companion object {
@@ -494,11 +448,10 @@ private constructor(
         }
 
         /** A builder for [Expected]. */
-        class Builder internal constructor() {
+        class Builder internal constructor() : JsonModelBuilder<Builder>() {
 
             private var target: JsonField<String>? = null
             private var type: JsonValue = JsonValue.from("CNAME")
-            private var additionalProperties: MutableMap<String, JsonValue> = mutableMapOf()
 
             @JvmSynthetic
             internal fun from(expected: Expected) = apply {
@@ -532,24 +485,22 @@ private constructor(
              */
             fun type(type: JsonValue) = apply { this.type = type }
 
-            fun additionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-                this.additionalProperties.clear()
-                putAllAdditionalProperties(additionalProperties)
-            }
+            final override fun additionalProperties(
+                additionalProperties: Map<String, JsonValue>,
+            ): Builder = super.additionalProperties(additionalProperties)
 
-            fun putAdditionalProperty(key: String, value: JsonValue) = apply {
-                additionalProperties.put(key, value)
-            }
+            final override fun putAdditionalProperty(key: String, value: JsonValue): Builder =
+                super.putAdditionalProperty(key, value)
 
-            fun putAllAdditionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-                this.additionalProperties.putAll(additionalProperties)
-            }
+            final override fun putAllAdditionalProperties(
+                additionalProperties: Map<String, JsonValue>,
+            ): Builder = super.putAllAdditionalProperties(additionalProperties)
 
-            fun removeAdditionalProperty(key: String) = apply { additionalProperties.remove(key) }
+            final override fun removeAdditionalProperty(key: String): Builder =
+                super.removeAdditionalProperty(key)
 
-            fun removeAllAdditionalProperties(keys: Set<String>) = apply {
-                keys.forEach(::removeAdditionalProperty)
-            }
+            final override fun removeAllAdditionalProperties(keys: Set<String>): Builder =
+                super.removeAllAdditionalProperties(keys)
 
             /**
              * Returns an immutable instance of [Expected].
@@ -567,38 +518,16 @@ private constructor(
                 Expected(checkRequired("target", target), type, additionalProperties.toMutableMap())
         }
 
-        private var validated: Boolean = false
-
-        /**
-         * Validates that the types of all values in this object match their expected types
-         * recursively.
-         *
-         * This method is _not_ forwards compatible with new types from the API for existing fields.
-         *
-         * @throws ScalarInvalidDataException if any value type in this object doesn't match its
-         *   expected type.
-         */
-        fun validate(): Expected = apply {
-            if (validated) {
-                return@apply
-            }
-
-            target()
-            _type().let {
-                if (it != JsonValue.from("CNAME")) {
-                    throw ScalarInvalidDataException("'type' is invalid, received $it")
+        final override fun validate(): Expected = apply {
+            validateOnce {
+                target()
+                _type().let {
+                    if (it != JsonValue.from("CNAME")) {
+                        throw ScalarInvalidDataException("'type' is invalid, received $it")
+                    }
                 }
             }
-            validated = true
         }
-
-        fun isValid(): Boolean =
-            try {
-                validate()
-                true
-            } catch (e: ScalarInvalidDataException) {
-                false
-            }
 
         /**
          * Returns a score indicating how many valid values are contained in this object
@@ -611,43 +540,17 @@ private constructor(
             (if (target.asKnown().isPresent) 1 else 0) +
                 type.let { if (it == JsonValue.from("CNAME")) 1 else 0 }
 
-        override fun equals(other: Any?): Boolean {
-            if (this === other) {
-                return true
-            }
-
-            return other is Expected &&
-                target == other.target &&
-                type == other.type &&
-                additionalProperties == other.additionalProperties
-        }
-
-        private val hashCode: Int by lazy { Objects.hash(target, type, additionalProperties) }
-
-        override fun hashCode(): Int = hashCode
+        @JvmSynthetic
+        internal override fun jsonModelFields(unit: kotlin.Unit) =
+            arrayOf<Any?>(target, type, additionalProperties)
 
         override fun toString() =
             "Expected{target=$target, type=$type, additionalProperties=$additionalProperties}"
     }
 
-    override fun equals(other: Any?): Boolean {
-        if (this === other) {
-            return true
-        }
-
-        return other is ScalarDocListProjectDomainStatusResponse &&
-            domain == other.domain &&
-            expected == other.expected &&
-            found == other.found &&
-            status == other.status &&
-            additionalProperties == other.additionalProperties
-    }
-
-    private val hashCode: Int by lazy {
-        Objects.hash(domain, expected, found, status, additionalProperties)
-    }
-
-    override fun hashCode(): Int = hashCode
+    @JvmSynthetic
+    internal override fun jsonModelFields(unit: kotlin.Unit) =
+        arrayOf<Any?>(domain, expected, found, status, additionalProperties)
 
     override fun toString() =
         "ScalarDocListProjectDomainStatusResponse{domain=$domain, expected=$expected, found=$found, status=$status, additionalProperties=$additionalProperties}"

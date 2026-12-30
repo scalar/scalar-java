@@ -2,20 +2,19 @@
 
 package com.scalar.api.models.authentication
 
-import com.fasterxml.jackson.annotation.JsonAnyGetter
-import com.fasterxml.jackson.annotation.JsonAnySetter
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.scalar.api.core.ExcludeMissing
 import com.scalar.api.core.JsonField
 import com.scalar.api.core.JsonMissing
+import com.scalar.api.core.JsonModel
+import com.scalar.api.core.JsonModelBuilder
 import com.scalar.api.core.JsonValue
 import com.scalar.api.core.checkKnown
 import com.scalar.api.core.checkRequired
 import com.scalar.api.core.toImmutable
 import com.scalar.api.errors.ScalarInvalidDataException
-import java.util.Collections
-import java.util.Objects
+import com.scalar.api.models.teams.invites.Role
 import java.util.Optional
 import kotlin.jvm.optionals.getOrNull
 
@@ -24,9 +23,11 @@ import kotlin.jvm.optionals.getOrNull
     "createdAt",
     "email",
     "hasGithub",
+    "teamUid",
     "teams",
     "uid",
     "updatedAt",
+    "role",
     "theme",
 )
 class User
@@ -36,12 +37,14 @@ private constructor(
     private val createdAt: JsonField<Long>,
     private val email: JsonField<String>,
     private val hasGithub: JsonField<Boolean>,
+    private val teamUid: JsonField<String>,
     private val teams: JsonField<List<TeamSummary>>,
     private val uid: JsonField<String>,
     private val updatedAt: JsonField<Long>,
+    private val role: JsonField<Role>,
     private val theme: JsonField<String>,
-    private val additionalProperties: MutableMap<String, JsonValue>,
-) {
+    additionalProperties: MutableMap<String, JsonValue>,
+) : JsonModel(additionalProperties) {
 
     @JsonCreator
     private constructor(
@@ -51,25 +54,32 @@ private constructor(
         @JsonProperty("createdAt") @ExcludeMissing createdAt: JsonField<Long> = JsonMissing.of(),
         @JsonProperty("email") @ExcludeMissing email: JsonField<String> = JsonMissing.of(),
         @JsonProperty("hasGithub") @ExcludeMissing hasGithub: JsonField<Boolean> = JsonMissing.of(),
+        @JsonProperty("teamUid") @ExcludeMissing teamUid: JsonField<String> = JsonMissing.of(),
         @JsonProperty("teams")
         @ExcludeMissing
         teams: JsonField<List<TeamSummary>> = JsonMissing.of(),
         @JsonProperty("uid") @ExcludeMissing uid: JsonField<String> = JsonMissing.of(),
         @JsonProperty("updatedAt") @ExcludeMissing updatedAt: JsonField<Long> = JsonMissing.of(),
+        @JsonProperty("role") @ExcludeMissing role: JsonField<Role> = JsonMissing.of(),
         @JsonProperty("theme") @ExcludeMissing theme: JsonField<String> = JsonMissing.of(),
     ) : this(
         activeTeamId,
         createdAt,
         email,
         hasGithub,
+        teamUid,
         teams,
         uid,
         updatedAt,
+        role,
         theme,
         mutableMapOf(),
     )
 
     /**
+     * The team a new sign-in by the user starts in. It can differ from `teamUid`, the team this
+     * token acts in.
+     *
      * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
      *   server responded with an unexpected value).
      */
@@ -94,6 +104,14 @@ private constructor(
     fun hasGithub(): Boolean = hasGithub.getRequired("hasGithub")
 
     /**
+     * The team this token acts in.
+     *
+     * @throws ScalarInvalidDataException if the JSON field has an unexpected type or is
+     *   unexpectedly missing or null (e.g. if the server responded with an unexpected value).
+     */
+    fun teamUid(): String = teamUid.getRequired("teamUid")
+
+    /**
      * @throws ScalarInvalidDataException if the JSON field has an unexpected type or is
      *   unexpectedly missing or null (e.g. if the server responded with an unexpected value).
      */
@@ -110,6 +128,15 @@ private constructor(
      *   unexpectedly missing or null (e.g. if the server responded with an unexpected value).
      */
     fun updatedAt(): Long = updatedAt.getRequired("updatedAt")
+
+    /**
+     * The role this token acts with in `teamUid`: the role of the member, lowered to what the
+     * scopes of the token allow.
+     *
+     * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
+     *   server responded with an unexpected value).
+     */
+    fun role(): Optional<Role> = role.getOptional("role")
 
     /**
      * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
@@ -148,6 +175,13 @@ private constructor(
     @JsonProperty("hasGithub") @ExcludeMissing fun _hasGithub(): JsonField<Boolean> = hasGithub
 
     /**
+     * Returns the raw JSON value of [teamUid].
+     *
+     * Unlike [teamUid], this method doesn't throw if the JSON field has an unexpected type.
+     */
+    @JsonProperty("teamUid") @ExcludeMissing fun _teamUid(): JsonField<String> = teamUid
+
+    /**
      * Returns the raw JSON value of [teams].
      *
      * Unlike [teams], this method doesn't throw if the JSON field has an unexpected type.
@@ -169,21 +203,18 @@ private constructor(
     @JsonProperty("updatedAt") @ExcludeMissing fun _updatedAt(): JsonField<Long> = updatedAt
 
     /**
+     * Returns the raw JSON value of [role].
+     *
+     * Unlike [role], this method doesn't throw if the JSON field has an unexpected type.
+     */
+    @JsonProperty("role") @ExcludeMissing fun _role(): JsonField<Role> = role
+
+    /**
      * Returns the raw JSON value of [theme].
      *
      * Unlike [theme], this method doesn't throw if the JSON field has an unexpected type.
      */
     @JsonProperty("theme") @ExcludeMissing fun _theme(): JsonField<String> = theme
-
-    @JsonAnySetter
-    private fun putAdditionalProperty(key: String, value: JsonValue) {
-        additionalProperties.put(key, value)
-    }
-
-    @JsonAnyGetter
-    @ExcludeMissing
-    fun _additionalProperties(): Map<String, JsonValue> =
-        Collections.unmodifiableMap(additionalProperties)
 
     fun toBuilder() = Builder().from(this)
 
@@ -198,6 +229,7 @@ private constructor(
          * .createdAt()
          * .email()
          * .hasGithub()
+         * .teamUid()
          * .teams()
          * .uid()
          * .updatedAt()
@@ -207,17 +239,18 @@ private constructor(
     }
 
     /** A builder for [User]. */
-    class Builder internal constructor() {
+    class Builder internal constructor() : JsonModelBuilder<Builder>() {
 
         private var activeTeamId: JsonField<String>? = null
         private var createdAt: JsonField<Long>? = null
         private var email: JsonField<String>? = null
         private var hasGithub: JsonField<Boolean>? = null
+        private var teamUid: JsonField<String>? = null
         private var teams: JsonField<MutableList<TeamSummary>>? = null
         private var uid: JsonField<String>? = null
         private var updatedAt: JsonField<Long>? = null
+        private var role: JsonField<Role> = JsonMissing.of()
         private var theme: JsonField<String> = JsonMissing.of()
-        private var additionalProperties: MutableMap<String, JsonValue> = mutableMapOf()
 
         @JvmSynthetic
         internal fun from(user: User) = apply {
@@ -225,13 +258,19 @@ private constructor(
             createdAt = user.createdAt
             email = user.email
             hasGithub = user.hasGithub
+            teamUid = user.teamUid
             teams = user.teams.map { it.toMutableList() }
             uid = user.uid
             updatedAt = user.updatedAt
+            role = user.role
             theme = user.theme
             additionalProperties = user.additionalProperties.toMutableMap()
         }
 
+        /**
+         * The team a new sign-in by the user starts in. It can differ from `teamUid`, the team this
+         * token acts in.
+         */
         fun activeTeamId(activeTeamId: String?) = activeTeamId(JsonField.ofNullable(activeTeamId))
 
         /** Alias for calling [Builder.activeTeamId] with `activeTeamId.orElse(null)`. */
@@ -279,6 +318,17 @@ private constructor(
          */
         fun hasGithub(hasGithub: JsonField<Boolean>) = apply { this.hasGithub = hasGithub }
 
+        /** The team this token acts in. */
+        fun teamUid(teamUid: String) = teamUid(JsonField.of(teamUid))
+
+        /**
+         * Sets [Builder.teamUid] to an arbitrary JSON value.
+         *
+         * You should usually call [Builder.teamUid] with a well-typed [String] value instead. This
+         * method is primarily for setting the field to an undocumented or not yet supported value.
+         */
+        fun teamUid(teamUid: JsonField<String>) = apply { this.teamUid = teamUid }
+
         fun teams(teams: List<TeamSummary>) = teams(JsonField.of(teams))
 
         /**
@@ -322,6 +372,20 @@ private constructor(
          */
         fun updatedAt(updatedAt: JsonField<Long>) = apply { this.updatedAt = updatedAt }
 
+        /**
+         * The role this token acts with in `teamUid`: the role of the member, lowered to what the
+         * scopes of the token allow.
+         */
+        fun role(role: Role) = role(JsonField.of(role))
+
+        /**
+         * Sets [Builder.role] to an arbitrary JSON value.
+         *
+         * You should usually call [Builder.role] with a well-typed [Role] value instead. This
+         * method is primarily for setting the field to an undocumented or not yet supported value.
+         */
+        fun role(role: JsonField<Role>) = apply { this.role = role }
+
         fun theme(theme: String) = theme(JsonField.of(theme))
 
         /**
@@ -332,24 +396,22 @@ private constructor(
          */
         fun theme(theme: JsonField<String>) = apply { this.theme = theme }
 
-        fun additionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-            this.additionalProperties.clear()
-            putAllAdditionalProperties(additionalProperties)
-        }
+        final override fun additionalProperties(
+            additionalProperties: Map<String, JsonValue>,
+        ): Builder = super.additionalProperties(additionalProperties)
 
-        fun putAdditionalProperty(key: String, value: JsonValue) = apply {
-            additionalProperties.put(key, value)
-        }
+        final override fun putAdditionalProperty(key: String, value: JsonValue): Builder =
+            super.putAdditionalProperty(key, value)
 
-        fun putAllAdditionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-            this.additionalProperties.putAll(additionalProperties)
-        }
+        final override fun putAllAdditionalProperties(
+            additionalProperties: Map<String, JsonValue>,
+        ): Builder = super.putAllAdditionalProperties(additionalProperties)
 
-        fun removeAdditionalProperty(key: String) = apply { additionalProperties.remove(key) }
+        final override fun removeAdditionalProperty(key: String): Builder =
+            super.removeAdditionalProperty(key)
 
-        fun removeAllAdditionalProperties(keys: Set<String>) = apply {
-            keys.forEach(::removeAdditionalProperty)
-        }
+        final override fun removeAllAdditionalProperties(keys: Set<String>): Builder =
+            super.removeAllAdditionalProperties(keys)
 
         /**
          * Returns an immutable instance of [User].
@@ -362,6 +424,7 @@ private constructor(
          * .createdAt()
          * .email()
          * .hasGithub()
+         * .teamUid()
          * .teams()
          * .uid()
          * .updatedAt()
@@ -375,47 +438,30 @@ private constructor(
                 checkRequired("createdAt", createdAt),
                 checkRequired("email", email),
                 checkRequired("hasGithub", hasGithub),
+                checkRequired("teamUid", teamUid),
                 checkRequired("teams", teams).map { it.toImmutable() },
                 checkRequired("uid", uid),
                 checkRequired("updatedAt", updatedAt),
+                role,
                 theme,
                 additionalProperties.toMutableMap(),
             )
     }
 
-    private var validated: Boolean = false
-
-    /**
-     * Validates that the types of all values in this object match their expected types recursively.
-     *
-     * This method is _not_ forwards compatible with new types from the API for existing fields.
-     *
-     * @throws ScalarInvalidDataException if any value type in this object doesn't match its
-     *   expected type.
-     */
-    fun validate(): User = apply {
-        if (validated) {
-            return@apply
+    final override fun validate(): User = apply {
+        validateOnce {
+            activeTeamId()
+            createdAt()
+            email()
+            hasGithub()
+            teamUid()
+            teams().forEach { it.validate() }
+            uid()
+            updatedAt()
+            role().ifPresent { it.validate() }
+            theme()
         }
-
-        activeTeamId()
-        createdAt()
-        email()
-        hasGithub()
-        teams().forEach { it.validate() }
-        uid()
-        updatedAt()
-        theme()
-        validated = true
     }
-
-    fun isValid(): Boolean =
-        try {
-            validate()
-            true
-        } catch (e: ScalarInvalidDataException) {
-            false
-        }
 
     /**
      * Returns a score indicating how many valid values are contained in this object recursively.
@@ -428,44 +474,29 @@ private constructor(
             (if (createdAt.asKnown().isPresent) 1 else 0) +
             (if (email.asKnown().isPresent) 1 else 0) +
             (if (hasGithub.asKnown().isPresent) 1 else 0) +
+            (if (teamUid.asKnown().isPresent) 1 else 0) +
             (teams.asKnown().getOrNull()?.sumOf { it.validity().toInt() } ?: 0) +
             (if (uid.asKnown().isPresent) 1 else 0) +
             (if (updatedAt.asKnown().isPresent) 1 else 0) +
+            (role.asKnown().getOrNull()?.validity() ?: 0) +
             (if (theme.asKnown().isPresent) 1 else 0)
 
-    override fun equals(other: Any?): Boolean {
-        if (this === other) {
-            return true
-        }
-
-        return other is User &&
-            activeTeamId == other.activeTeamId &&
-            createdAt == other.createdAt &&
-            email == other.email &&
-            hasGithub == other.hasGithub &&
-            teams == other.teams &&
-            uid == other.uid &&
-            updatedAt == other.updatedAt &&
-            theme == other.theme &&
-            additionalProperties == other.additionalProperties
-    }
-
-    private val hashCode: Int by lazy {
-        Objects.hash(
+    @JvmSynthetic
+    internal override fun jsonModelFields(unit: kotlin.Unit) =
+        arrayOf<Any?>(
             activeTeamId,
             createdAt,
             email,
             hasGithub,
+            teamUid,
             teams,
             uid,
             updatedAt,
+            role,
             theme,
             additionalProperties,
         )
-    }
-
-    override fun hashCode(): Int = hashCode
 
     override fun toString() =
-        "User{activeTeamId=$activeTeamId, createdAt=$createdAt, email=$email, hasGithub=$hasGithub, teams=$teams, uid=$uid, updatedAt=$updatedAt, theme=$theme, additionalProperties=$additionalProperties}"
+        "User{activeTeamId=$activeTeamId, createdAt=$createdAt, email=$email, hasGithub=$hasGithub, teamUid=$teamUid, teams=$teams, uid=$uid, updatedAt=$updatedAt, role=$role, theme=$theme, additionalProperties=$additionalProperties}"
 }

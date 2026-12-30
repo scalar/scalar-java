@@ -90,9 +90,15 @@ class RedirectingHttpClient private constructor(private val httpClient: HttpClie
             from = wireUri(request)
             to = resolveLocation(from, location)
         } catch (e: URISyntaxException) {
-            throw ScalarIoException("Redirect with an unusable Location", e)
+            throw ScalarIoException(
+                "Redirect with an unusable Location",
+                printableCause(e, request),
+            )
         } catch (e: IllegalArgumentException) {
-            throw ScalarIoException("Redirect with an unusable Location", e)
+            throw ScalarIoException(
+                "Redirect with an unusable Location",
+                printableCause(e, request),
+            )
         }
         val scheme = to.scheme?.lowercase()
         if ((scheme != "http" && scheme != "https") || hostOf(to).isNullOrEmpty()) {
@@ -306,4 +312,25 @@ class RedirectingHttpClient private constructor(private val httpClient: HttpClie
 
         fun build(): HttpClient = RedirectingHttpClient(checkRequired("httpClient", httpClient))
     }
+}
+
+/**
+ * A copy of [error] fit to print, for the cause of an unusable-redirect error: its message goes
+ * through the printed-URL pass, or is withheld when [request]'s base URL is one that pass cannot
+ * read reliably ([printableMessage]).
+ *
+ * Both exceptions quote the text they failed on, which is the server's `Location` or the base URL,
+ * either of which can carry a credential, and a cause's message prints in every stack trace. The
+ * copy is a plain `URISyntaxException` or `IllegalArgumentException` with the original stack trace;
+ * it carries no nested cause, which could quote the same text again.
+ */
+private fun printableCause(error: Exception, request: HttpRequest): Exception {
+    val copy =
+        if (error is URISyntaxException) {
+            URISyntaxException(printableMessage(request.baseUrl, error.input), error.reason)
+        } else {
+            IllegalArgumentException(error.message?.let { printableMessage(request.baseUrl, it) })
+        }
+    copy.stackTrace = error.stackTrace
+    return copy
 }

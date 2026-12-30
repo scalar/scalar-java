@@ -2,28 +2,33 @@
 
 package com.scalar.api.models.scalardocs
 
-import com.fasterxml.jackson.annotation.JsonAnyGetter
-import com.fasterxml.jackson.annotation.JsonAnySetter
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.scalar.api.core.ExcludeMissing
 import com.scalar.api.core.JsonField
 import com.scalar.api.core.JsonMissing
+import com.scalar.api.core.JsonModel
+import com.scalar.api.core.JsonModelBuilder
 import com.scalar.api.core.JsonValue
 import com.scalar.api.core.checkRequired
 import com.scalar.api.errors.ScalarInvalidDataException
-import java.util.Collections
-import java.util.Objects
+import java.util.Optional
 
-@com.fasterxml.jackson.annotation.JsonPropertyOrder("domain", "publishedAt", "uid")
+@com.fasterxml.jackson.annotation.JsonPropertyOrder(
+    "domain",
+    "publishedAt",
+    "uid",
+    "searchForAgentsEnabled",
+)
 class ActiveDeployment
 @JsonCreator(mode = JsonCreator.Mode.DISABLED)
 private constructor(
     private val domain: JsonField<String>,
     private val publishedAt: JsonField<Long>,
     private val uid: JsonField<String>,
-    private val additionalProperties: MutableMap<String, JsonValue>,
-) {
+    private val searchForAgentsEnabled: JsonField<Boolean>,
+    additionalProperties: MutableMap<String, JsonValue>,
+) : JsonModel(additionalProperties) {
 
     @JsonCreator
     private constructor(
@@ -32,7 +37,10 @@ private constructor(
         @ExcludeMissing
         publishedAt: JsonField<Long> = JsonMissing.of(),
         @JsonProperty("uid") @ExcludeMissing uid: JsonField<String> = JsonMissing.of(),
-    ) : this(domain, publishedAt, uid, mutableMapOf())
+        @JsonProperty("searchForAgentsEnabled")
+        @ExcludeMissing
+        searchForAgentsEnabled: JsonField<Boolean> = JsonMissing.of(),
+    ) : this(domain, publishedAt, uid, searchForAgentsEnabled, mutableMapOf())
 
     /**
      * @throws ScalarInvalidDataException if the JSON field has an unexpected type or is
@@ -51,6 +59,13 @@ private constructor(
      *   unexpectedly missing or null (e.g. if the server responded with an unexpected value).
      */
     fun uid(): String = uid.getRequired("uid")
+
+    /**
+     * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
+     *   server responded with an unexpected value).
+     */
+    fun searchForAgentsEnabled(): Optional<Boolean> =
+        searchForAgentsEnabled.getOptional("searchForAgentsEnabled")
 
     /**
      * Returns the raw JSON value of [domain].
@@ -73,15 +88,15 @@ private constructor(
      */
     @JsonProperty("uid") @ExcludeMissing fun _uid(): JsonField<String> = uid
 
-    @JsonAnySetter
-    private fun putAdditionalProperty(key: String, value: JsonValue) {
-        additionalProperties.put(key, value)
-    }
-
-    @JsonAnyGetter
+    /**
+     * Returns the raw JSON value of [searchForAgentsEnabled].
+     *
+     * Unlike [searchForAgentsEnabled], this method doesn't throw if the JSON field has an
+     * unexpected type.
+     */
+    @JsonProperty("searchForAgentsEnabled")
     @ExcludeMissing
-    fun _additionalProperties(): Map<String, JsonValue> =
-        Collections.unmodifiableMap(additionalProperties)
+    fun _searchForAgentsEnabled(): JsonField<Boolean> = searchForAgentsEnabled
 
     fun toBuilder() = Builder().from(this)
 
@@ -101,18 +116,19 @@ private constructor(
     }
 
     /** A builder for [ActiveDeployment]. */
-    class Builder internal constructor() {
+    class Builder internal constructor() : JsonModelBuilder<Builder>() {
 
         private var domain: JsonField<String>? = null
         private var publishedAt: JsonField<Long>? = null
         private var uid: JsonField<String>? = null
-        private var additionalProperties: MutableMap<String, JsonValue> = mutableMapOf()
+        private var searchForAgentsEnabled: JsonField<Boolean> = JsonMissing.of()
 
         @JvmSynthetic
         internal fun from(activeDeployment: ActiveDeployment) = apply {
             domain = activeDeployment.domain
             publishedAt = activeDeployment.publishedAt
             uid = activeDeployment.uid
+            searchForAgentsEnabled = activeDeployment.searchForAgentsEnabled
             additionalProperties = activeDeployment.additionalProperties.toMutableMap()
         }
 
@@ -147,24 +163,36 @@ private constructor(
          */
         fun uid(uid: JsonField<String>) = apply { this.uid = uid }
 
-        fun additionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-            this.additionalProperties.clear()
-            putAllAdditionalProperties(additionalProperties)
+        fun searchForAgentsEnabled(searchForAgentsEnabled: Boolean) =
+            searchForAgentsEnabled(JsonField.of(searchForAgentsEnabled))
+
+        /**
+         * Sets [Builder.searchForAgentsEnabled] to an arbitrary JSON value.
+         *
+         * You should usually call [Builder.searchForAgentsEnabled] with a well-typed [Boolean]
+         * value instead. This method is primarily for setting the field to an undocumented or not
+         * yet supported value.
+         */
+        fun searchForAgentsEnabled(searchForAgentsEnabled: JsonField<Boolean>) = apply {
+            this.searchForAgentsEnabled = searchForAgentsEnabled
         }
 
-        fun putAdditionalProperty(key: String, value: JsonValue) = apply {
-            additionalProperties.put(key, value)
-        }
+        final override fun additionalProperties(
+            additionalProperties: Map<String, JsonValue>,
+        ): Builder = super.additionalProperties(additionalProperties)
 
-        fun putAllAdditionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-            this.additionalProperties.putAll(additionalProperties)
-        }
+        final override fun putAdditionalProperty(key: String, value: JsonValue): Builder =
+            super.putAdditionalProperty(key, value)
 
-        fun removeAdditionalProperty(key: String) = apply { additionalProperties.remove(key) }
+        final override fun putAllAdditionalProperties(
+            additionalProperties: Map<String, JsonValue>,
+        ): Builder = super.putAllAdditionalProperties(additionalProperties)
 
-        fun removeAllAdditionalProperties(keys: Set<String>) = apply {
-            keys.forEach(::removeAdditionalProperty)
-        }
+        final override fun removeAdditionalProperty(key: String): Builder =
+            super.removeAdditionalProperty(key)
+
+        final override fun removeAllAdditionalProperties(keys: Set<String>): Builder =
+            super.removeAllAdditionalProperties(keys)
 
         /**
          * Returns an immutable instance of [ActiveDeployment].
@@ -185,38 +213,19 @@ private constructor(
                 checkRequired("domain", domain),
                 checkRequired("publishedAt", publishedAt),
                 checkRequired("uid", uid),
+                searchForAgentsEnabled,
                 additionalProperties.toMutableMap(),
             )
     }
 
-    private var validated: Boolean = false
-
-    /**
-     * Validates that the types of all values in this object match their expected types recursively.
-     *
-     * This method is _not_ forwards compatible with new types from the API for existing fields.
-     *
-     * @throws ScalarInvalidDataException if any value type in this object doesn't match its
-     *   expected type.
-     */
-    fun validate(): ActiveDeployment = apply {
-        if (validated) {
-            return@apply
+    final override fun validate(): ActiveDeployment = apply {
+        validateOnce {
+            domain()
+            publishedAt()
+            uid()
+            searchForAgentsEnabled()
         }
-
-        domain()
-        publishedAt()
-        uid()
-        validated = true
     }
-
-    fun isValid(): Boolean =
-        try {
-            validate()
-            true
-        } catch (e: ScalarInvalidDataException) {
-            false
-        }
 
     /**
      * Returns a score indicating how many valid values are contained in this object recursively.
@@ -227,26 +236,13 @@ private constructor(
     internal fun validity(): Int =
         (if (domain.asKnown().isPresent) 1 else 0) +
             (if (publishedAt.asKnown().isPresent) 1 else 0) +
-            (if (uid.asKnown().isPresent) 1 else 0)
+            (if (uid.asKnown().isPresent) 1 else 0) +
+            (if (searchForAgentsEnabled.asKnown().isPresent) 1 else 0)
 
-    override fun equals(other: Any?): Boolean {
-        if (this === other) {
-            return true
-        }
-
-        return other is ActiveDeployment &&
-            domain == other.domain &&
-            publishedAt == other.publishedAt &&
-            uid == other.uid &&
-            additionalProperties == other.additionalProperties
-    }
-
-    private val hashCode: Int by lazy {
-        Objects.hash(domain, publishedAt, uid, additionalProperties)
-    }
-
-    override fun hashCode(): Int = hashCode
+    @JvmSynthetic
+    internal override fun jsonModelFields(unit: kotlin.Unit) =
+        arrayOf<Any?>(domain, publishedAt, uid, searchForAgentsEnabled, additionalProperties)
 
     override fun toString() =
-        "ActiveDeployment{domain=$domain, publishedAt=$publishedAt, uid=$uid, additionalProperties=$additionalProperties}"
+        "ActiveDeployment{domain=$domain, publishedAt=$publishedAt, uid=$uid, searchForAgentsEnabled=$searchForAgentsEnabled, additionalProperties=$additionalProperties}"
 }

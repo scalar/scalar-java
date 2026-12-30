@@ -4,6 +4,8 @@ package com.scalar.api.core
 
 import com.scalar.api.core.http.Headers
 import com.scalar.api.errors.ScalarInvalidDataException
+import com.scalar.api.errors.ScalarIoException
+import com.scalar.api.errors.ScalarTimeoutException
 import java.net.URLEncoder
 import java.util.Collections
 import java.util.SortedMap
@@ -144,3 +146,47 @@ internal fun <T> Lock.withLockAsync(action: () -> CompletableFuture<T>): Complet
     future.whenComplete { _, _ -> unlock() }
     return future
 }
+
+/**
+ * Whether [error], or one of its first causes, is a timeout: one the SDK already classified, a
+ * connect, read or write that ran out ([java.net.SocketTimeoutException]), or OkHttp's whole-call
+ * timeout, the [java.io.InterruptedIOException] it reports as `timeout`. A caller's own cancel is
+ * none of these: OkHttp reports one as `Canceled`, and an interrupted thread as `interrupted`.
+ *
+ * The JDK types are spelled out rather than imported: a brand named `Socket` makes the SDK's own
+ * timeout exception `SocketTimeoutException`, and the two imports would clash.
+ */
+@JvmSynthetic
+internal fun isTimeout(error: Throwable): Boolean =
+    generateSequence(error) { it.cause }
+        .take(8)
+        .any {
+            it is ScalarTimeoutException ||
+                it is java.net.SocketTimeoutException ||
+                (it is java.io.InterruptedIOException && it.message == "timeout")
+        }
+
+/**
+ * The SDK's exception for an IO failure: a [ScalarTimeoutException] with [timeoutMessage] when
+ * [error] is a timeout ([isTimeout]), and a plain [ScalarIoException] with [message] otherwise. An
+ * [error] that already is the SDK's timeout exception goes on as it is rather than wrapped in a
+ * second.
+ */
+@JvmSynthetic
+internal fun ioFailure(
+    message: String,
+    timeoutMessage: String,
+    error: Throwable,
+): ScalarIoException =
+    if (error is ScalarTimeoutException) error
+    else if (isTimeout(error)) ScalarTimeoutException(timeoutMessage, error)
+    else ScalarIoException(message, error)
+
+/**
+ * A [ScalarTimeoutException], for a flow that decided on its own that it timed out. A factory
+ * rather than the constructor so a file that imports `java.net.SocketTimeoutException` need not
+ * import the SDK's timeout exception too, which a brand named `Socket` would make the same name.
+ */
+@JvmSynthetic
+internal fun timeoutFailure(message: String, cause: Throwable?): ScalarIoException =
+    ScalarTimeoutException(message, cause)

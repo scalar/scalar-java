@@ -11,6 +11,7 @@ import com.scalar.api.core.http.HttpResponse
 import com.scalar.api.core.http.HttpResponse.Handler
 import com.scalar.api.core.http.errorBodyPrefix
 import com.scalar.api.errors.BadRequestException
+import com.scalar.api.errors.ConflictException
 import com.scalar.api.errors.InternalServerException
 import com.scalar.api.errors.NotFoundException
 import com.scalar.api.errors.PermissionDeniedException
@@ -60,6 +61,11 @@ internal fun errorHandler(errorBodyHandler: Handler<JsonValue>): Handler<HttpRes
                         .build()
                 404 ->
                     throw NotFoundException.builder()
+                        .headers(response.headers())
+                        .body(errorBodyHandler.handle(response))
+                        .build()
+                409 ->
+                    throw ConflictException.builder()
                         .headers(response.headers())
                         .body(errorBodyHandler.handle(response))
                         .build()

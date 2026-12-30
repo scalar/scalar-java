@@ -2,18 +2,16 @@
 
 package com.scalar.api.models.scalardocs
 
-import com.fasterxml.jackson.annotation.JsonAnyGetter
-import com.fasterxml.jackson.annotation.JsonAnySetter
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.scalar.api.core.ExcludeMissing
 import com.scalar.api.core.JsonField
 import com.scalar.api.core.JsonMissing
+import com.scalar.api.core.JsonModel
+import com.scalar.api.core.JsonModelBuilder
 import com.scalar.api.core.JsonValue
 import com.scalar.api.core.checkRequired
 import com.scalar.api.errors.ScalarInvalidDataException
-import java.util.Collections
-import java.util.Objects
 import java.util.Optional
 import kotlin.jvm.optionals.getOrNull
 
@@ -24,8 +22,8 @@ private constructor(
     private val baseToken: JsonField<String>,
     private val commitSha: JsonField<String>,
     private val ref: JsonField<String>,
-    private val additionalProperties: MutableMap<String, JsonValue>,
-) {
+    additionalProperties: MutableMap<String, JsonValue>,
+) : JsonModel(additionalProperties) {
 
     @JsonCreator
     private constructor(
@@ -73,16 +71,6 @@ private constructor(
      */
     @JsonProperty("ref") @ExcludeMissing fun _ref(): JsonField<String> = ref
 
-    @JsonAnySetter
-    private fun putAdditionalProperty(key: String, value: JsonValue) {
-        additionalProperties.put(key, value)
-    }
-
-    @JsonAnyGetter
-    @ExcludeMissing
-    fun _additionalProperties(): Map<String, JsonValue> =
-        Collections.unmodifiableMap(additionalProperties)
-
     fun toBuilder() = Builder().from(this)
 
     companion object {
@@ -102,12 +90,11 @@ private constructor(
     }
 
     /** A builder for [ScalarDocUpdateProjectConfigResponse]. */
-    class Builder internal constructor() {
+    class Builder internal constructor() : JsonModelBuilder<Builder>() {
 
         private var baseToken: JsonField<String>? = null
         private var commitSha: JsonField<String>? = null
         private var ref: JsonField<String>? = null
-        private var additionalProperties: MutableMap<String, JsonValue> = mutableMapOf()
 
         @JvmSynthetic
         internal fun from(
@@ -155,24 +142,22 @@ private constructor(
          */
         fun ref(ref: JsonField<String>) = apply { this.ref = ref }
 
-        fun additionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-            this.additionalProperties.clear()
-            putAllAdditionalProperties(additionalProperties)
-        }
+        final override fun additionalProperties(
+            additionalProperties: Map<String, JsonValue>,
+        ): Builder = super.additionalProperties(additionalProperties)
 
-        fun putAdditionalProperty(key: String, value: JsonValue) = apply {
-            additionalProperties.put(key, value)
-        }
+        final override fun putAdditionalProperty(key: String, value: JsonValue): Builder =
+            super.putAdditionalProperty(key, value)
 
-        fun putAllAdditionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-            this.additionalProperties.putAll(additionalProperties)
-        }
+        final override fun putAllAdditionalProperties(
+            additionalProperties: Map<String, JsonValue>,
+        ): Builder = super.putAllAdditionalProperties(additionalProperties)
 
-        fun removeAdditionalProperty(key: String) = apply { additionalProperties.remove(key) }
+        final override fun removeAdditionalProperty(key: String): Builder =
+            super.removeAdditionalProperty(key)
 
-        fun removeAllAdditionalProperties(keys: Set<String>) = apply {
-            keys.forEach(::removeAdditionalProperty)
-        }
+        final override fun removeAllAdditionalProperties(keys: Set<String>): Builder =
+            super.removeAllAdditionalProperties(keys)
 
         /**
          * Returns an immutable instance of [ScalarDocUpdateProjectConfigResponse].
@@ -197,34 +182,13 @@ private constructor(
             )
     }
 
-    private var validated: Boolean = false
-
-    /**
-     * Validates that the types of all values in this object match their expected types recursively.
-     *
-     * This method is _not_ forwards compatible with new types from the API for existing fields.
-     *
-     * @throws ScalarInvalidDataException if any value type in this object doesn't match its
-     *   expected type.
-     */
-    fun validate(): ScalarDocUpdateProjectConfigResponse = apply {
-        if (validated) {
-            return@apply
+    final override fun validate(): ScalarDocUpdateProjectConfigResponse = apply {
+        validateOnce {
+            baseToken()
+            commitSha()
+            ref()
         }
-
-        baseToken()
-        commitSha()
-        ref()
-        validated = true
     }
-
-    fun isValid(): Boolean =
-        try {
-            validate()
-            true
-        } catch (e: ScalarInvalidDataException) {
-            false
-        }
 
     /**
      * Returns a score indicating how many valid values are contained in this object recursively.
@@ -237,23 +201,9 @@ private constructor(
             (if (commitSha.asKnown().isPresent) 1 else 0) +
             (if (ref.asKnown().isPresent) 1 else 0)
 
-    override fun equals(other: Any?): Boolean {
-        if (this === other) {
-            return true
-        }
-
-        return other is ScalarDocUpdateProjectConfigResponse &&
-            baseToken == other.baseToken &&
-            commitSha == other.commitSha &&
-            ref == other.ref &&
-            additionalProperties == other.additionalProperties
-    }
-
-    private val hashCode: Int by lazy {
-        Objects.hash(baseToken, commitSha, ref, additionalProperties)
-    }
-
-    override fun hashCode(): Int = hashCode
+    @JvmSynthetic
+    internal override fun jsonModelFields(unit: kotlin.Unit) =
+        arrayOf<Any?>(baseToken, commitSha, ref, additionalProperties)
 
     override fun toString() =
         "ScalarDocUpdateProjectConfigResponse{baseToken=$baseToken, commitSha=$commitSha, ref=$ref, additionalProperties=$additionalProperties}"

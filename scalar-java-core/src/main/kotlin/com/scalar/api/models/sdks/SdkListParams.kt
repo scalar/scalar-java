@@ -10,7 +10,9 @@ import java.util.Optional
 import kotlin.jvm.optionals.getOrNull
 
 /**
- * List every SDK on the team. `targets` are the languages its config declares, which the next build
+ * List the SDKs on the team, a page of 50 at a time unless `limit` says otherwise: send the
+ * `nextCursor` of a page as `cursor` to get the next one. `namespace` and `slug` narrow the list to
+ * the SDKs that have them. `targets` are the languages its config declares, which the next build
  * builds. `current` (the version label per language a request without a version serves) and each
  * version label’s `languages`, highest label first, are what is served, and can include a language
  * a later config dropped: a version keeps the languages its builds produced. Also returns the
@@ -18,12 +20,22 @@ import kotlin.jvm.optionals.getOrNull
  */
 class SdkListParams
 private constructor(
+    private val cursor: String?,
     private val limit: Long?,
+    private val namespace: String?,
+    private val slug: String?,
     private val additionalHeaders: Headers,
     private val additionalQueryParams: QueryParams,
 ) : Params {
 
+    /** The `nextCursor` of the previous page, to continue after it. */
+    fun cursor(): Optional<String> = Optional.ofNullable(cursor)
+
     fun limit(): Optional<Long> = Optional.ofNullable(limit)
+
+    fun namespace(): Optional<String> = Optional.ofNullable(namespace)
+
+    fun slug(): Optional<String> = Optional.ofNullable(slug)
 
     /** Additional headers to send with the request. */
     fun _additionalHeaders(): Headers = additionalHeaders
@@ -44,16 +56,28 @@ private constructor(
     /** A builder for [SdkListParams]. */
     class Builder internal constructor() {
 
+        private var cursor: String? = null
         private var limit: Long? = null
+        private var namespace: String? = null
+        private var slug: String? = null
         private var additionalHeaders: Headers.Builder = Headers.builder()
         private var additionalQueryParams: QueryParams.Builder = QueryParams.builder()
 
         @JvmSynthetic
         internal fun from(sdkListParams: SdkListParams) = apply {
+            cursor = sdkListParams.cursor
             limit = sdkListParams.limit
+            namespace = sdkListParams.namespace
+            slug = sdkListParams.slug
             additionalHeaders = sdkListParams.additionalHeaders.toBuilder()
             additionalQueryParams = sdkListParams.additionalQueryParams.toBuilder()
         }
+
+        /** The `nextCursor` of the previous page, to continue after it. */
+        fun cursor(cursor: String?) = apply { this.cursor = cursor }
+
+        /** Alias for calling [Builder.cursor] with `cursor.orElse(null)`. */
+        fun cursor(cursor: Optional<String>) = cursor(cursor.getOrNull())
 
         fun limit(limit: Long?) = apply { this.limit = limit }
 
@@ -66,6 +90,16 @@ private constructor(
 
         /** Alias for calling [Builder.limit] with `limit.orElse(null)`. */
         fun limit(limit: Optional<Long>) = limit(limit.getOrNull())
+
+        fun namespace(namespace: String?) = apply { this.namespace = namespace }
+
+        /** Alias for calling [Builder.namespace] with `namespace.orElse(null)`. */
+        fun namespace(namespace: Optional<String>) = namespace(namespace.getOrNull())
+
+        fun slug(slug: String?) = apply { this.slug = slug }
+
+        /** Alias for calling [Builder.slug] with `slug.orElse(null)`. */
+        fun slug(slug: Optional<String>) = slug(slug.getOrNull())
 
         fun additionalHeaders(additionalHeaders: Headers) = apply {
             this.additionalHeaders.clear()
@@ -171,7 +205,14 @@ private constructor(
          * Further updates to this [Builder] will not mutate the returned instance.
          */
         fun build(): SdkListParams =
-            SdkListParams(limit, additionalHeaders.build(), additionalQueryParams.build())
+            SdkListParams(
+                cursor,
+                limit,
+                namespace,
+                slug,
+                additionalHeaders.build(),
+                additionalQueryParams.build(),
+            )
     }
 
     override fun _headers(): Headers = additionalHeaders
@@ -179,7 +220,10 @@ private constructor(
     override fun _queryParams(): QueryParams =
         QueryParams.builder()
             .apply {
+                cursor?.let { put("cursor", it) }
                 limit?.let { put("limit", it.toString()) }
+                namespace?.let { put("namespace", it) }
+                slug?.let { put("slug", it) }
                 putAll(additionalQueryParams)
             }
             .build()
@@ -190,13 +234,17 @@ private constructor(
         }
 
         return other is SdkListParams &&
+            cursor == other.cursor &&
             limit == other.limit &&
+            namespace == other.namespace &&
+            slug == other.slug &&
             additionalHeaders == other.additionalHeaders &&
             additionalQueryParams == other.additionalQueryParams
     }
 
-    override fun hashCode(): Int = Objects.hash(limit, additionalHeaders, additionalQueryParams)
+    override fun hashCode(): Int =
+        Objects.hash(cursor, limit, namespace, slug, additionalHeaders, additionalQueryParams)
 
     override fun toString() =
-        "SdkListParams{limit=$limit, additionalHeaders=$additionalHeaders, additionalQueryParams=$additionalQueryParams}"
+        "SdkListParams{cursor=$cursor, limit=$limit, namespace=$namespace, slug=$slug, additionalHeaders=$additionalHeaders, additionalQueryParams=$additionalQueryParams}"
 }

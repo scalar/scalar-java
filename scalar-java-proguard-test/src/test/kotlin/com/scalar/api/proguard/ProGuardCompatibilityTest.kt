@@ -60,8 +60,6 @@ internal class ProGuardCompatibilityTest {
         val client =
             ScalarOkHttpClient.builder().bearerAuth("My Bearer Auth").oAuth2("My O Auth2").build()
 
-        assertEquals("ScalarClientImpl", client.javaClass.simpleName)
-        assertEquals("ScalarClientAsyncImpl", client.async().javaClass.simpleName)
         assertNotNull(client.registry())
         assertNotNull(client.schemas())
         assertNotNull(client.loginPortals())

@@ -39,7 +39,10 @@ interface AuthenticationService {
         requestOptions: RequestOptions = RequestOptions.none(),
     ): AuthenticationExchangePersonalTokenResponse
 
-    /** Get the authenticated user, including their available teams and theme. */
+    /**
+     * Get the authenticated user, including their available teams and theme, and the team and role
+     * this token acts with.
+     */
     fun listCurrentUser(): User = listCurrentUser(AuthenticationListCurrentUserParams.none())
 
     /** @see listCurrentUser */

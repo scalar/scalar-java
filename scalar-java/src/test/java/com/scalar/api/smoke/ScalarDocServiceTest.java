@@ -213,6 +213,7 @@ final class ScalarDocServiceTest {
                   .activeThemeId("UakgbKJ5m9gl0JDMbcJqL")
                   .agentEnabled(true)
                   .analyticsEnabled(true)
+                  .promotion(ScalarDocUpdateProjectParams.Promotion.MANUAL)
                   .build();
           var scalarDoc = client.scalarDocs().updateProject(params);
         });

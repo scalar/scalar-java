@@ -28,7 +28,6 @@ final class RepositoryServiceTest {
                   .uid("UakgbKJ5m9gl0JDMbcJqL")
                   .language(RepositoryLinkParams.Language.TYPESCRIPT)
                   .repositoryId(123456789L)
-                  .baseBranch("main")
                   .build();
           var repository = client.sdks().repositories().link(params);
         });

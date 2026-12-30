@@ -10,6 +10,7 @@ import com.scalar.api.core.http.HttpRequestBody
 import com.scalar.api.core.http.HttpResponse
 import com.scalar.api.core.http.ProxyAuthenticator
 import com.scalar.api.errors.ScalarIoException
+import com.scalar.api.errors.ScalarTimeoutException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -48,7 +49,7 @@ class OkHttpClient internal constructor(private val okHttpClient: okhttp3.OkHttp
         return try {
             call.execute().toHttpResponse()
         } catch (e: IOException) {
-            throw ScalarIoException("Request failed", e)
+            throw requestFailure(e)
         } finally {
             request.body?.close()
         }
@@ -63,7 +64,7 @@ class OkHttpClient internal constructor(private val okHttpClient: okhttp3.OkHttp
         call.enqueue(
             object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
-                    future.completeExceptionally(ScalarIoException("Request failed", e))
+                    future.completeExceptionally(requestFailure(e))
                 }
 
                 override fun onResponse(call: Call, response: Response) {
@@ -354,3 +355,29 @@ private fun okhttp3.Headers.toHeaders(): Headers {
     forEach { (name, value) -> headersBuilder.put(name, value) }
     return headersBuilder.build()
 }
+
+/**
+ * The SDK's exception for a call OkHttp failed: a [ScalarTimeoutException] for one of its timeouts,
+ * and a plain [ScalarIoException] for anything else. A timeout is a connect, read or write that ran
+ * out ([java.net.SocketTimeoutException]), or the whole-call timeout, the
+ * [java.io.InterruptedIOException] OkHttp reports as `timeout`, as the failure itself or one of its
+ * first causes (an interceptor may wrap it). A caller's own cancel is never one: OkHttp reports a
+ * cancelled call as `Canceled` and an interrupted thread as `interrupted`.
+ *
+ * The same rule as the core module's `isTimeout`, which is `internal` to that module, so the body
+ * handlers classify a timeout the way this does. The JDK types are spelled out because a brand
+ * named `Socket` makes the SDK's own `SocketTimeoutException`.
+ */
+private fun requestFailure(e: IOException): ScalarIoException =
+    if (
+        generateSequence<Throwable>(e) { it.cause }
+            .take(8)
+            .any {
+                it is java.net.SocketTimeoutException ||
+                    (it is java.io.InterruptedIOException && it.message == "timeout")
+            }
+    ) {
+        ScalarTimeoutException("Request timed out", e)
+    } else {
+        ScalarIoException("Request failed", e)
+    }

@@ -4,6 +4,7 @@ package com.scalar.api.models.scalardocs
 
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonProperty
+import com.scalar.api.core.Enum
 import com.scalar.api.core.ExcludeMissing
 import com.scalar.api.core.JsonField
 import com.scalar.api.core.JsonMissing
@@ -27,6 +28,7 @@ import kotlin.jvm.optionals.getOrNull
     "publishStatus",
     "slug",
     "uid",
+    "promotion",
 )
 class DocsProject
 @JsonCreator(mode = JsonCreator.Mode.DISABLED)
@@ -42,6 +44,7 @@ private constructor(
     private val publishStatus: JsonField<String>,
     private val slug: JsonField<String>,
     private val uid: JsonField<String>,
+    private val promotion: JsonField<Promotion>,
     additionalProperties: MutableMap<String, JsonValue>,
 ) : JsonModel(additionalProperties) {
 
@@ -70,6 +73,9 @@ private constructor(
         publishStatus: JsonField<String> = JsonMissing.of(),
         @JsonProperty("slug") @ExcludeMissing slug: JsonField<String> = JsonMissing.of(),
         @JsonProperty("uid") @ExcludeMissing uid: JsonField<String> = JsonMissing.of(),
+        @JsonProperty("promotion")
+        @ExcludeMissing
+        promotion: JsonField<Promotion> = JsonMissing.of(),
     ) : this(
         accessGroups,
         activeThemeId,
@@ -82,6 +88,7 @@ private constructor(
         publishStatus,
         slug,
         uid,
+        promotion,
         mutableMapOf(),
     )
 
@@ -152,6 +159,15 @@ private constructor(
      *   unexpectedly missing or null (e.g. if the server responded with an unexpected value).
      */
     fun uid(): String = uid.getRequired("uid")
+
+    /**
+     * When a build a dependency caused goes live: the project's own setting, else the team's policy
+     * for production. `manual` holds it until `rollbackDocsPublish` sets it live.
+     *
+     * @throws ScalarInvalidDataException if the JSON field has an unexpected type (e.g. if the
+     *   server responded with an unexpected value).
+     */
+    fun promotion(): Optional<Promotion> = promotion.getOptional("promotion")
 
     /**
      * Returns the raw JSON value of [activeThemeId].
@@ -236,6 +252,13 @@ private constructor(
      */
     @JsonProperty("uid") @ExcludeMissing fun _uid(): JsonField<String> = uid
 
+    /**
+     * Returns the raw JSON value of [promotion].
+     *
+     * Unlike [promotion], this method doesn't throw if the JSON field has an unexpected type.
+     */
+    @JsonProperty("promotion") @ExcludeMissing fun _promotion(): JsonField<Promotion> = promotion
+
     fun toBuilder() = Builder().from(this)
 
     companion object {
@@ -275,6 +298,7 @@ private constructor(
         private var publishStatus: JsonField<String>? = null
         private var slug: JsonField<String>? = null
         private var uid: JsonField<String>? = null
+        private var promotion: JsonField<Promotion> = JsonMissing.of()
 
         @JvmSynthetic
         internal fun from(docsProject: DocsProject) = apply {
@@ -289,6 +313,7 @@ private constructor(
             publishStatus = docsProject.publishStatus
             slug = docsProject.slug
             uid = docsProject.uid
+            promotion = docsProject.promotion
             additionalProperties = docsProject.additionalProperties.toMutableMap()
         }
 
@@ -424,6 +449,21 @@ private constructor(
          */
         fun uid(uid: JsonField<String>) = apply { this.uid = uid }
 
+        /**
+         * When a build a dependency caused goes live: the project's own setting, else the team's
+         * policy for production. `manual` holds it until `rollbackDocsPublish` sets it live.
+         */
+        fun promotion(promotion: Promotion) = promotion(JsonField.of(promotion))
+
+        /**
+         * Sets [Builder.promotion] to an arbitrary JSON value.
+         *
+         * You should usually call [Builder.promotion] with a well-typed [Promotion] value instead.
+         * This method is primarily for setting the field to an undocumented or not yet supported
+         * value.
+         */
+        fun promotion(promotion: JsonField<Promotion>) = apply { this.promotion = promotion }
+
         final override fun additionalProperties(
             additionalProperties: Map<String, JsonValue>,
         ): Builder = super.additionalProperties(additionalProperties)
@@ -476,6 +516,7 @@ private constructor(
                 checkRequired("publishStatus", publishStatus),
                 checkRequired("slug", slug),
                 checkRequired("uid", uid),
+                promotion,
                 additionalProperties.toMutableMap(),
             )
     }
@@ -492,6 +533,7 @@ private constructor(
             publishStatus()
             slug()
             uid()
+            promotion().ifPresent { it.validate() }
         }
     }
 
@@ -511,7 +553,148 @@ private constructor(
             (if (name.asKnown().isPresent) 1 else 0) +
             (if (publishStatus.asKnown().isPresent) 1 else 0) +
             (if (slug.asKnown().isPresent) 1 else 0) +
-            (if (uid.asKnown().isPresent) 1 else 0)
+            (if (uid.asKnown().isPresent) 1 else 0) +
+            (promotion.asKnown().getOrNull()?.validity() ?: 0)
+
+    /**
+     * When a build a dependency caused goes live: the project's own setting, else the team's policy
+     * for production. `manual` holds it until `rollbackDocsPublish` sets it live.
+     */
+    class Promotion @JsonCreator private constructor(private val value: JsonField<String>) : Enum {
+
+        /**
+         * Returns this class instance's raw value.
+         *
+         * This is usually only useful if this instance was deserialized from data that doesn't
+         * match any known member, and you want to know that value. For example, if the SDK is on an
+         * older version than the API, then the API may respond with new members that the SDK is
+         * unaware of.
+         */
+        @com.fasterxml.jackson.annotation.JsonValue fun _value(): JsonField<String> = value
+
+        companion object {
+
+            @JvmField val AUTOMATIC = of("automatic")
+
+            @JvmField val MANUAL = of("manual")
+
+            @JvmStatic fun of(value: String) = Promotion(JsonField.of(value))
+        }
+
+        /** An enum containing [Promotion]'s known values. */
+        enum class Known {
+            AUTOMATIC,
+            MANUAL,
+        }
+
+        /**
+         * An enum containing [Promotion]'s known values, as well as an [_UNKNOWN] member.
+         *
+         * An instance of [Promotion] can contain an unknown value in a couple of cases:
+         * - It was deserialized from data that doesn't match any known member. For example, if the
+         *   SDK is on an older version than the API, then the API may respond with new members that
+         *   the SDK is unaware of.
+         * - It was constructed with an arbitrary value using the [of] method.
+         */
+        enum class Value {
+            AUTOMATIC,
+            MANUAL,
+            /**
+             * An enum member indicating that [Promotion] was instantiated with an unknown value.
+             */
+            _UNKNOWN,
+        }
+
+        /**
+         * Returns an enum member corresponding to this class instance's value, or [Value._UNKNOWN]
+         * if the class was instantiated with an unknown value.
+         *
+         * Use the [known] method instead if you're certain the value is always known or if you want
+         * to throw for the unknown case.
+         */
+        fun value(): Value =
+            when (this) {
+                AUTOMATIC -> Value.AUTOMATIC
+                MANUAL -> Value.MANUAL
+                else -> Value._UNKNOWN
+            }
+
+        /**
+         * Returns an enum member corresponding to this class instance's value.
+         *
+         * Use the [value] method instead if you're uncertain the value is always known and don't
+         * want to throw for the unknown case.
+         *
+         * @throws ScalarInvalidDataException if this class instance's value is a not a known
+         *   member.
+         */
+        fun known(): Known =
+            when (this) {
+                AUTOMATIC -> Known.AUTOMATIC
+                MANUAL -> Known.MANUAL
+                else -> throw ScalarInvalidDataException("Unknown Promotion: $value")
+            }
+
+        /**
+         * Returns this class instance's primitive wire representation.
+         *
+         * This differs from the [toString] method because that method is primarily for debugging
+         * and generally doesn't throw.
+         *
+         * @throws ScalarInvalidDataException if this class instance's value does not have the
+         *   expected primitive type.
+         */
+        fun asString(): String =
+            _value().asString().orElseThrow { ScalarInvalidDataException("Value is not a String") }
+
+        private var validated: Boolean = false
+
+        /**
+         * Validates that the types of all values in this object match their expected types
+         * recursively.
+         *
+         * This method is _not_ forwards compatible with new types from the API for existing fields.
+         *
+         * @throws ScalarInvalidDataException if any value type in this object doesn't match its
+         *   expected type.
+         */
+        fun validate(): Promotion = apply {
+            if (validated) {
+                return@apply
+            }
+
+            known()
+            validated = true
+        }
+
+        fun isValid(): Boolean =
+            try {
+                validate()
+                true
+            } catch (e: ScalarInvalidDataException) {
+                false
+            }
+
+        /**
+         * Returns a score indicating how many valid values are contained in this object
+         * recursively.
+         *
+         * Used for best match union deserialization.
+         */
+        @JvmSynthetic internal fun validity(): Int = if (value() == Value._UNKNOWN) 0 else 1
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) {
+                return true
+            }
+
+            return other is Promotion && value == other.value
+        }
+
+        override fun hashCode() = value.hashCode()
+
+        override fun toString() = value.toString()
+    }
 
     @JvmSynthetic
     internal override fun jsonModelFields(unit: kotlin.Unit) =
@@ -527,9 +710,10 @@ private constructor(
             publishStatus,
             slug,
             uid,
+            promotion,
             additionalProperties,
         )
 
     override fun toString() =
-        "DocsProject{accessGroups=$accessGroups, activeThemeId=$activeThemeId, agentEnabled=$agentEnabled, analyticsEnabled=$analyticsEnabled, isPrivate=$isPrivate, lastPublished=$lastPublished, loginPortalUid=$loginPortalUid, name=$name, publishStatus=$publishStatus, slug=$slug, uid=$uid, additionalProperties=$additionalProperties}"
+        "DocsProject{accessGroups=$accessGroups, activeThemeId=$activeThemeId, agentEnabled=$agentEnabled, analyticsEnabled=$analyticsEnabled, isPrivate=$isPrivate, lastPublished=$lastPublished, loginPortalUid=$loginPortalUid, name=$name, publishStatus=$publishStatus, slug=$slug, uid=$uid, promotion=$promotion, additionalProperties=$additionalProperties}"
 }

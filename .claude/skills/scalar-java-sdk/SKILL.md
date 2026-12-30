@@ -69,7 +69,27 @@ Method names, parameter shapes, and response types are generated from the API de
 
 ## Error handling
 
-Non-success responses throw generated API errors. Error objects expose status, headers, response body, and request metadata where the target runtime supports it.
+A non-success response throws a subclass of `ScalarServiceException`, chosen by the status:
+
+| Status | Exception |
+| --- | --- |
+| 400 | `BadRequestException` |
+| 401 | `UnauthorizedException` |
+| 403 | `PermissionDeniedException` |
+| 404 | `NotFoundException` |
+| 409 | `ConflictException` |
+| 422 | `UnprocessableEntityException` |
+| 429 | `RateLimitException` |
+| 5xx | `InternalServerException` |
+| Any other | `UnexpectedStatusCodeException` |
+
+Each one exposes `statusCode()`, `headers()`, and `body()`. The client retries a 408, 409, 429, or
+5xx response, so its exception is thrown once the retries run out. Outside that hierarchy:
+
+- `ScalarIoException` — the request could not be sent, or its response could not be read.
+- `ScalarTimeoutException` — a subclass of `ScalarIoException`: a timeout the SDK set ran out, connecting, reading, writing, or for the whole request. Cancelling a call yourself never throws it.
+- `ScalarInvalidDataException` — a response that does not match the expected type.
+- `ScalarException` — the base class of every exception above.
 
 ```java
 import java.util.List;

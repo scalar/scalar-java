@@ -90,7 +90,7 @@ interface SdkService {
      * Sharing a repository across language targets in this SDK and using reserved promote branches
      * are rejected before config saves. A `config` replaces the whole saved one, so send it
      * complete: a language sent without its `destinations`, `promotion` and `publish` is unlinked
-     * from its repository, promoted automatically and no longer published.
+     * from its repository, takes the team's policy for production and is no longer published.
      */
     fun update(uid: String): Any? = update(uid, SdkUpdateParams.none())
 
@@ -180,12 +180,12 @@ interface SdkService {
      * ignored: each language keeps the one in the saved config, if any. A language the SDK does not
      * have yet is not built from a sent `config`: add it to the saved config with `updateSdk`
      * first. A successful build of a sent `config` ships like any other: for each language the
-     * saved config declares it becomes the version's active build, and unless the saved config sets
-     * that language's `promotion` to `manual` it can also become the current build and sync to the
-     * linked repository. An SDK whose config comes from a linked git repository refuses `config`
-     * with a 403. The response names the version built and `buildUid`, the build's uid in the SDK's
-     * history. A 503 means the custom code could not be read from GitHub and nothing was built; try
-     * again.
+     * saved config declares it becomes the version's active build, and unless that language's
+     * policy is `manual` (its saved `promotion`, else the team's policy for production) it can also
+     * become the current build and sync to the linked repository. An SDK whose config comes from a
+     * linked git repository refuses `config` with a 403. The response names the version built and
+     * `buildUid`, the build's uid in the SDK's history. A 503 means the custom code could not be
+     * read from GitHub and nothing was built; try again.
      */
     fun build(uid: String): SdkBuildResponse = build(uid, SdkBuildParams.none())
 

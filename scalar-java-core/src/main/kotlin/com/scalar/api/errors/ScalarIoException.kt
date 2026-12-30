@@ -2,6 +2,7 @@
 
 package com.scalar.api.errors
 
-class ScalarIoException
+/** An IO failure: the request could not be sent, or its response could not be read. */
+open class ScalarIoException
 @JvmOverloads
 constructor(message: String? = null, cause: Throwable? = null) : ScalarException(message, cause)
